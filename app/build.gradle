@@ -74,6 +74,7 @@ android {
                 signingConfig signingConfigs.maxim
             }
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -103,26 +104,11 @@ android {
 tasks.configureEach { task ->
     if (task.name == "assembleRelease" || task.name == "bundleRelease") {
         task.doFirst {
-            if (!releaseSigningConfigured) {
-                throw new GradleException("Release signing is not configured. Add storeFile, storePassword, keyAlias and keyPassword to keystore.properties.")
+            if (!releaseSigningConfigured && !file("maxim.p12").exists()) {
+                throw new GradleException("Release signing is not configured.")
             }
         }
     }
-}
-
-def blackBoxGalleryAssetsDir = layout.buildDirectory.dir("generated/blackboxGalleryAssets")
-
-tasks.register("copyBlackBoxGuestGalleryApk", Copy) {
-    dependsOn(":blackbox-gallery-stub:assembleDebug")
-    from("$rootDir/blackbox-gallery-stub/build/outputs/apk/debug") {
-        include("*.apk")
-        rename { "blackbox-gallery-stub.apk" }
-    }
-    into(blackBoxGalleryAssetsDir)
-}
-
-tasks.named("preBuild").configure {
-    dependsOn("copyBlackBoxGuestGalleryApk")
 }
 
 dependencies {
