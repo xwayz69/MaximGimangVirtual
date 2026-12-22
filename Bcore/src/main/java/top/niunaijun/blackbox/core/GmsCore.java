@@ -51,6 +51,7 @@ public class GmsCore {
 
     private static InstallResult installPackages(Set<String> list, int userId) {
         BlackBoxCore blackBoxCore = BlackBoxCore.get();
+        InstallResult gmsResult = new InstallResult();
         for (String packageName : list) {
             if (blackBoxCore.isInstalled(packageName, userId)) {
                 continue;
@@ -58,15 +59,14 @@ public class GmsCore {
             try {
                 BlackBoxCore.getContext().getPackageManager().getApplicationInfo(packageName, 0);
             } catch (PackageManager.NameNotFoundException e) {
-                
                 continue;
             }
             InstallResult installResult = blackBoxCore.installPackageAsUser(packageName, userId);
-            if (!installResult.success) {
-                return installResult;
+            if (!installResult.success && GMS_PKG.equals(packageName)) {
+                gmsResult = installResult;
             }
         }
-        return new InstallResult();
+        return gmsResult;
     }
 
     private static void uninstallPackages(Set<String> list, int userId) {
