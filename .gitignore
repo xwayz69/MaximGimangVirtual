@@ -31,7 +31,6 @@ logs/
 # Local workspace / scratch content
 .tmp_*/
 .venv-pdf/
-.github/
 Github/
 docs/
 tools/
