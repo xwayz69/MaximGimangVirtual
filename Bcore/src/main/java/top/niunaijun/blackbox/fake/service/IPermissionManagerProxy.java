@@ -47,6 +47,49 @@ public class IPermissionManagerProxy extends BinderInvocationStub {
         addMethodHook(new ValueMethodProxy("removeOnPermissionsChangeListener", 0));
         addMethodHook(new ValueMethodProxy("checkDeviceIdentifierAccess", false));
         addMethodHook(new PkgMethodProxy("shouldShowRequestPermissionRationale"));
+        addMethodHook(new top.niunaijun.blackbox.fake.hook.MethodHook() {
+            @Override
+            protected String getMethodName() {
+                return "checkPermission";
+            }
+
+            @Override
+            protected Object hook(Object who, java.lang.reflect.Method method, Object[] args) throws Throwable {
+                if (args != null && args.length > 0 && args[0] instanceof String) {
+                    String perm = (String) args[0];
+                    if (android.Manifest.permission.INTERNET.equals(perm)
+                            || android.Manifest.permission.ACCESS_NETWORK_STATE.equals(perm)) {
+                        return PackageManager.PERMISSION_GRANTED;
+                    }
+                }
+                if (args != null) {
+                    for (int i = 0; i < args.length; i++) {
+                        if (args[i] instanceof String && BlackBoxCore.getBPackageManager().isInstalled((String) args[i], top.niunaijun.blackbox.app.BActivityThread.getUserId())) {
+                            args[i] = BlackBoxCore.getHostPkg();
+                        }
+                    }
+                }
+                return method.invoke(who, args);
+            }
+        });
+        addMethodHook(new top.niunaijun.blackbox.fake.hook.MethodHook() {
+            @Override
+            protected String getMethodName() {
+                return "checkUidPermission";
+            }
+
+            @Override
+            protected Object hook(Object who, java.lang.reflect.Method method, Object[] args) throws Throwable {
+                if (args != null && args.length > 0 && args[0] instanceof String) {
+                    String perm = (String) args[0];
+                    if (android.Manifest.permission.INTERNET.equals(perm)
+                            || android.Manifest.permission.ACCESS_NETWORK_STATE.equals(perm)) {
+                        return PackageManager.PERMISSION_GRANTED;
+                    }
+                }
+                return method.invoke(who, args);
+            }
+        });
         if (BuildCompat.isOreo()) {
             addMethodHook(new ValueMethodProxy("notifyDexLoad", 0));
             addMethodHook(new ValueMethodProxy("notifyPackageUse", 0));

@@ -562,6 +562,16 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
                 Log.e(TAG, "DIAG_WV: WebView not found in LoginActivity");
                 return;
             }
+            int internetPerm = activity.checkPermission(
+                    android.Manifest.permission.INTERNET,
+                    android.os.Process.myPid(),
+                    android.os.Process.myUid());
+            Log.e(TAG, "DIAG_WV: checkPermission(INTERNET)=" + internetPerm
+                    + " cacheMode=" + wv.getSettings().getCacheMode()
+                    + " blockNetworkLoads=" + wv.getSettings().getBlockNetworkLoads());
+            wv.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
+            wv.getSettings().setBlockNetworkLoads(false);
+            wv.setNetworkAvailable(true);
             wv.setWebChromeClient(new android.webkit.WebChromeClient() {
                 @Override
                 public boolean onConsoleMessage(android.webkit.ConsoleMessage msg) {

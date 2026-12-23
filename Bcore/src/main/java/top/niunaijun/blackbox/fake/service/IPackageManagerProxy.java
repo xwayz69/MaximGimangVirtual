@@ -760,6 +760,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             String permission = (String) args[0];
             String packageName = (String) args[1];
+            if (android.Manifest.permission.INTERNET.equals(permission)
+                    || android.Manifest.permission.ACCESS_NETWORK_STATE.equals(permission)) {
+                return PackageManager.PERMISSION_GRANTED;
+            }
             
             
             if (isAudioPermission(permission)) {
@@ -790,6 +794,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             String permission = (String) args[0];
             String packageName = (String) args[1];
+            if (android.Manifest.permission.INTERNET.equals(permission)
+                    || android.Manifest.permission.ACCESS_NETWORK_STATE.equals(permission)) {
+                return PackageManager.PERMISSION_GRANTED;
+            }
             
             
             if (isAudioPermission(permission)) {
@@ -820,6 +828,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             String permission = (String) args[0];
             String packageName = (String) args[1];
+            if (android.Manifest.permission.INTERNET.equals(permission)
+                    || android.Manifest.permission.ACCESS_NETWORK_STATE.equals(permission)) {
+                return PackageManager.PERMISSION_GRANTED;
+            }
             
             
             if (isAudioPermission(permission)) {

@@ -980,8 +980,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             MethodParameterUtils.replaceLastUid(args);
             String permission = (String) args[0];
-            if (permission.equals(Manifest.permission.ACCOUNT_MANAGER)
-                    || permission.equals(Manifest.permission.SEND_SMS)) {
+            if (Manifest.permission.INTERNET.equals(permission)
+                    || Manifest.permission.ACCESS_NETWORK_STATE.equals(permission)
+                    || Manifest.permission.ACCOUNT_MANAGER.equals(permission)
+                    || Manifest.permission.SEND_SMS.equals(permission)) {
                 return PackageManager.PERMISSION_GRANTED;
             }
             
