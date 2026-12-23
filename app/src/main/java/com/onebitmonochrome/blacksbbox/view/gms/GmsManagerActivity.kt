@@ -62,6 +62,22 @@ class GmsManagerActivity : LoadingActivity() {
         initViewModel()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val crashFile = java.io.File(BlackBoxCore.getContext().filesDir, "last_guest_crash.txt")
+        if (crashFile.exists()) {
+            val txt = crashFile.readText().take(1500)
+            crashFile.delete()
+            if (txt.isNotBlank()) {
+                AlertDialog.Builder(this)
+                    .setTitle("Guest Crash Log")
+                    .setMessage(txt)
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }
+    }
+
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
