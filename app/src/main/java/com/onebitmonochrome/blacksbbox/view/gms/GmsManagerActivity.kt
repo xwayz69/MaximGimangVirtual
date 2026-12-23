@@ -73,9 +73,10 @@ class GmsManagerActivity : LoadingActivity() {
 
         Thread {
             val log = try {
-                val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "brief", "-t", "300"))
+                val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime"))
                 val lines = p.inputStream.bufferedReader().readLines()
                 p.destroy()
+                saveFullLog(lines.joinToString("\n"))
                 lines.filter {
                     !it.contains("\tat ") && (
                         it.contains("FATAL", true) || it.contains("Caused by", true) ||
@@ -99,6 +100,31 @@ class GmsManagerActivity : LoadingActivity() {
                 }
             }
         }.start()
+    }
+
+    /** Saves the unfiltered log (all processes of this app) to the Download folder. */
+    private fun saveFullLog(text: String) {
+        val name = "microg_log_${System.currentTimeMillis()}.txt"
+        val saved = try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                }
+                val uri = contentResolver.insert(
+                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                )!!
+                contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
+                "Download/$name"
+            } else {
+                val file = java.io.File(getExternalFilesDir(null), name)
+                file.writeText(text)
+                file.absolutePath
+            }
+        } catch (t: Throwable) {
+            "gagal: ${t.message}"
+        }
+        runOnUiThread { toast("Log: $saved") }
     }
 
     private fun buildUi(): View {

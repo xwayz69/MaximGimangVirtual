@@ -99,7 +99,8 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
             try {
                 Object result = method.invoke(mBase, args);
                 if (result == null && "query".equals(methodName)) {
-                    android.util.Log.e(TAG, "DIAG3 query returned null: " + java.util.Arrays.toString(args));
+                    android.util.Log.e(TAG, "DIAG3 query returned null: " + java.util.Arrays.toString(args)
+                            + " base=" + mBase, new Throwable());
                 }
                 if (samsungIsChildCall) {
                     Bundle synthetic = maybeBypassSamsungChildAccountResult(result);

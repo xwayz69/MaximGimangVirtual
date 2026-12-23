@@ -1303,8 +1303,13 @@ public class BActivityThread extends IBActivityThread.Stub {
                     if (processName.equals(providerInfo.processName) ||
                             providerInfo.processName.equals(context.getPackageName()) || providerInfo.multiprocess) {
                         installProvider(BlackBoxCore.mainThread(), context, providerInfo, null);
+                        if (providerInfo.name.endsWith(".SettingsProvider")) {
+                            android.util.Log.e(TAG, "DIAG5 installed " + providerInfo.name
+                                    + " in " + processName);
+                        }
                     }
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    android.util.Log.e(TAG, "DIAG5 install failed " + providerInfo.name, t);
                 }
             }
         } finally {
