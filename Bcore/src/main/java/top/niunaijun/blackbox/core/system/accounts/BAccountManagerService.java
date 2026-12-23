@@ -2054,14 +2054,23 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
             
             intent.putExtra("_B_|_UserId", mAccounts.userId);
 
+            Intent bindIntent = intent;
+            try {
+                Intent proxy = top.niunaijun.blackbox.core.system.am.BActivityManagerService.get()
+                        .bindService(intent, null, null, mAccounts.userId);
+                if (proxy != null) {
+                    bindIntent = proxy;
+                }
+            } catch (Throwable e) {
+                Log.w(TAG, "bindService proxy failed for " + componentName, e);
+            }
+
             if (Log.isLoggable(TAG, Log.VERBOSE)) {
                 Log.v(TAG, "performing bindService to " + componentName);
             }
             int flags = Context.BIND_AUTO_CREATE;
 
-
-
-            if (!mContext.bindService(intent, this, flags)) {
+            if (!mContext.bindService(bindIntent, this, flags)) {
                 if (Log.isLoggable(TAG, Log.VERBOSE)) {
                     Log.v(TAG, "bindService to " + componentName + " failed");
                 }
