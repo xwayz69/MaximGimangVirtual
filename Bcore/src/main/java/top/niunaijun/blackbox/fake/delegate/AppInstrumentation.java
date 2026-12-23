@@ -128,11 +128,23 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
         ActivityCompat.fix(activity);
         int themeRes = info.getThemeResource();
         if (themeRes != 0) {
+            resetActivityTheme(activity);
             activity.setTheme(themeRes);
-            activity.getTheme().applyStyle(themeRes, true);
         }
         ensureAppCompatTheme(activity, themeRes);
         ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
+    }
+
+    private static void resetActivityTheme(Activity activity) {
+        try {
+            Class<?> ctw = android.view.ContextThemeWrapper.class;
+            java.lang.reflect.Field fTheme = ctw.getDeclaredField("mTheme");
+            fTheme.setAccessible(true);
+            fTheme.set(activity, null);
+            java.lang.reflect.Field fRes = ctw.getDeclaredField("mThemeResource");
+            fRes.setAccessible(true);
+            fRes.setInt(activity, 0);
+        } catch (Throwable ignored) {}
     }
 
     private static void ensureAppCompatTheme(Activity activity, int currentTheme) {
@@ -171,8 +183,8 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
                         try {
                             int id = styleCls.getField(n).getInt(null);
                             if (id != 0) {
+                                resetActivityTheme(activity);
                                 activity.setTheme(id);
-                                activity.getTheme().applyStyle(id, true);
                                 Log.w(TAG, "ensureAppCompatTheme: applied R$style." + n + " (" + id + ")");
                                 return;
                             }
@@ -183,8 +195,8 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             for (String n : new String[]{"Theme.AppCompat.DayNight.NoActionBar", "Theme.AppCompat.Light.DarkActionBar", "Theme.AppCompat"}) {
                 int id = res.getIdentifier(n, "style", pkg);
                 if (id != 0) {
+                    resetActivityTheme(activity);
                     activity.setTheme(id);
-                    activity.getTheme().applyStyle(id, true);
                     Log.w(TAG, "ensureAppCompatTheme: applied " + n + " (" + id + ")");
                     return;
                 }
