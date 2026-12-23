@@ -268,39 +268,36 @@ class GmsManagerActivity : LoadingActivity() {
     private fun openAddGoogleAccount(userID: Int) {
         val crashFile = java.io.File(BlackBoxCore.getContext().filesDir, "last_guest_crash.txt")
         if (crashFile.exists()) crashFile.delete()
-        toast("Opening Google Sign-In...")
+        toast("Opening microG...")
         Thread {
-            BAccountManager.get().addGoogleAccount(userID) { err ->
-                runOnUiThread {
-                    val crash = if (crashFile.exists()) crashFile.readText().take(900) else ""
-                    if (crash.isNotBlank()) {
-                        AlertDialog.Builder(this)
-                            .setTitle("microG Crash ($err)")
-                            .setMessage(crash)
-                            .setPositiveButton("OK", null)
-                            .show()
-                    } else {
-                        toast("Auth: $err")
+            val bpm = BlackBoxCore.getBPackageManager()
+            val bam = BlackBoxCore.getBActivityManager()
+            val candidates = mutableListOf(
+                Intent().setClassName("com.google.android.gms", "org.microg.gms.ui.SettingsActivity"),
+                Intent().setClassName("com.google.android.gms", "org.microg.gms.auth.login.LoginActivity"),
+                Intent("android.settings.ADD_ACCOUNT_SETTINGS").setPackage("com.google.android.gms")
+            )
+            bpm.getLaunchIntentForPackage("com.google.android.gms", userID)?.let { candidates.add(it) }
+            bpm.getLaunchIntentForPackage("com.android.vending", userID)?.let { candidates.add(it) }
+
+            var launched = false
+            var lastInfo = "none"
+            for (intent in candidates) {
+                val ri = try { bpm.resolveActivity(intent, 0, null, userID) } catch (_: Throwable) { null }
+                if (ri?.activityInfo != null) {
+                    intent.setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val code = try { bam.startActivityWithResult(intent, userID) } catch (t: Throwable) { -99 }
+                    lastInfo = "${ri.activityInfo.name} code=$code"
+                    if (code == 0) {
+                        launched = true
+                        break
                     }
                 }
-                val bpm = BlackBoxCore.getBPackageManager()
-                val bam = BlackBoxCore.getBActivityManager()
-                val candidates = mutableListOf(
-                    Intent().setClassName("com.google.android.gms", "org.microg.gms.ui.SettingsActivity"),
-                    Intent().setClassName("com.google.android.gms", "org.microg.gms.auth.login.LoginActivity"),
-                    Intent("android.settings.ADD_ACCOUNT_SETTINGS").setPackage("com.google.android.gms")
-                )
-                bpm.getLaunchIntentForPackage("com.google.android.gms", userID)?.let { candidates.add(it) }
-                bpm.getLaunchIntentForPackage("com.android.vending", userID)?.let { candidates.add(it) }
-
-                for (intent in candidates) {
-                    val ri = try { bpm.resolveActivity(intent, 0, null, userID) } catch (_: Throwable) { null }
-                    if (ri?.activityInfo != null) {
-                        intent.setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        val code = try { bam.startActivityWithResult(intent, userID) } catch (_: Throwable) { -2 }
-                        if (code == 0) break
-                    }
+            }
+            if (!launched) {
+                runOnUiThread {
+                    toast("Failed: $lastInfo")
                 }
             }
         }.start()
