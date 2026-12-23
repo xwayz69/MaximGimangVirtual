@@ -1349,10 +1349,40 @@ public class BActivityThread extends IBActivityThread.Stub {
 
     }
 
+    private final java.util.Map<String, android.content.ContentProvider> mOwnProviders =
+            new java.util.HashMap<>();
+
+    private synchronized IBinder getOwnProviderBinder(ProviderInfo providerInfo) {
+        try {
+            android.content.ContentProvider provider = mOwnProviders.get(providerInfo.name);
+            if (provider == null) {
+                provider = (android.content.ContentProvider) mInitialApplication.getClassLoader()
+                        .loadClass(providerInfo.name).newInstance();
+                provider.attachInfo(mInitialApplication, providerInfo);
+                mOwnProviders.put(providerInfo.name, provider);
+            }
+            Method method = android.content.ContentProvider.class.getDeclaredMethod("getIContentProvider");
+            method.setAccessible(true);
+            android.util.Log.e(TAG, "DIAG4 serving " + providerInfo.name + " directly");
+            return ((IInterface) method.invoke(provider)).asBinder();
+        } catch (Throwable t) {
+            android.util.Log.e(TAG, "DIAG4 could not create " + providerInfo.name, t);
+            return null;
+        }
+    }
+
     @Override
     public IBinder acquireContentProviderClient(ProviderInfo providerInfo) throws RemoteException {
         if (!isInit()) {
             bindApplication(BActivityThread.getAppConfig().packageName, BActivityThread.getAppConfig().processName);
+        }
+        // microG reads all its settings through this provider. Serve the real instance
+        // directly, because the ContentResolver lookup below answers with null cursors.
+        if (providerInfo.authority.endsWith(".microg.settings")) {
+            IBinder direct = getOwnProviderBinder(providerInfo);
+            if (direct != null) {
+                return direct;
+            }
         }
         String[] split = providerInfo.authority.split(";");
         for (String auth : split) {
