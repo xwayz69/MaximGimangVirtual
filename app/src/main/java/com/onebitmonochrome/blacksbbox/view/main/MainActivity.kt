@@ -266,6 +266,17 @@ class MainActivity : LoadingActivity() {
         super.onResume()
         try {
             updateFreezeFabState()
+            if (::viewBinding.isInitialized && viewBinding.tabContainer.visibility == android.view.View.VISIBLE && viewBinding.bottomNav.visibility == android.view.View.VISIBLE) {
+                val id = viewBinding.bottomNav.selectedItemId
+                if (id == R.id.nav_installed || id == R.id.nav_games || id == R.id.nav_developer) {
+                    viewBinding.tabContainer.removeAllViews()
+                    when (id) {
+                        R.id.nav_installed -> viewBinding.tabContainer.addView(SimpleTabsHelper.buildInstalledTab(this, 0))
+                        R.id.nav_games -> viewBinding.tabContainer.addView(SimpleTabsHelper.buildGamesTab(this, 0))
+                        R.id.nav_developer -> viewBinding.tabContainer.addView(SimpleTabsHelper.buildDeveloperTab(this))
+                    }
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error refreshing freeze FAB state: ${e.message}")
         }

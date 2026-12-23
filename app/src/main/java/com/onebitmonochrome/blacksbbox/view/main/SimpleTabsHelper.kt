@@ -16,7 +16,10 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.preference.PreferenceManager
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.onebitmonochrome.blacksbbox.R
+import com.onebitmonochrome.blacksbbox.data.ModCatalog
+import com.onebitmonochrome.blacksbbox.data.ModInfo
 import com.onebitmonochrome.blacksbbox.util.toast
+import com.onebitmonochrome.blacksbbox.view.detail.GameDetailActivity
 import com.onebitmonochrome.blacksbbox.view.fake.FakeManagerActivity
 import com.onebitmonochrome.blacksbbox.view.gms.GmsManagerActivity
 import com.onebitmonochrome.blacksbbox.view.list.ListActivity
@@ -48,20 +51,6 @@ object SimpleTabsHelper {
     const val C_LABEL = "#8A90A0"
     const val C_GREEN_BG = "#1E5B2E"
     const val C_GREEN_TX = "#B6F2C2"
-
-    private data class SupportedMod(val name: String, val pkg: String, val desc: String)
-
-    private val SUPPORTED_MODS = listOf(
-        SupportedMod("Hero Strike", "com.wolffun.herostrike", "ESP, FOV Aim Sticky, Atk Speed, Fast Reload, Multi Dmg"),
-        SupportedMod("Craft of Survival", "com.action.survival.craft.rpg", "ESP, Fast Gather, Fast Loot, Inf Stamina"),
-        SupportedMod("Mech Arena", "com.plarium.mechlegion", "ESP, Aim Sticky, Fire Speed, Fast Reload"),
-        SupportedMod("Gridpunk", "com.NeverGames.Gridpunk", "ESP, FOV Aim, Fire Speed, Unli Energy"),
-        SupportedMod("LuvPlace", "com.hayagames.luvplace", "Auto Fill, Always Perfect, Always Fever"),
-        SupportedMod("Legend of Neverland", "com.gameark.ggplay.lonsea", "ESP Monster/Chest, Multi Crit Dmg"),
-        SupportedMod("Free Fire MAX", "com.dts.freefiremax", "ESP Player, Touch Aim, Anti-Report"),
-        SupportedMod("Oxide Survival Island", "com.catsbit.survival", "ESP Player/Resource/Animal"),
-        SupportedMod("Sausage Man", "com.GlobalSoFunny.Sausage", "ESP, Aim Assist")
-    )
 
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
@@ -230,17 +219,27 @@ object SimpleTabsHelper {
     // ---------- Flat game row (Installed + Games) ----------
     private fun gameRow(
         act: MainActivity, name: String, pkg: String, icon: Drawable?, updated: String?,
-        btnLabel: String, btnEnabled: Boolean, onBtn: (TextView) -> Unit, onLongPress: (() -> Unit)? = null
+        btnLabel: String, btnEnabled: Boolean,
+        remoteIconUrl: String = "",
+        onRowClick: (() -> Unit)? = null,
+        onBtn: (TextView) -> Unit,
+        onLongPress: (() -> Unit)? = null
     ): View {
         val row = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(act, 4), dp(act, 7), dp(act, 4), dp(act, 7))
+            if (onRowClick != null) setOnClickListener { onRowClick() }
             if (onLongPress != null) setOnLongClickListener { onLongPress(); true }
         }
-        row.addView(iconView(act, icon, 58).apply {
+        val ivWrap = iconView(act, icon, 58).apply {
             (layoutParams as LinearLayout.LayoutParams).rightMargin = dp(act, 12)
-        })
+        }
+        if (icon == null && remoteIconUrl.isNotBlank()) {
+            val iv = (ivWrap as FrameLayout).getChildAt(0) as? ImageView
+            if (iv != null) ModCatalog.loadImage(act, remoteIconUrl, iv, 192)
+        }
+        row.addView(ivWrap)
         val info = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         info.addView(tv(act, name, 16f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         info.addView(tv(act, "\uD83D\uDCE6 $pkg", 12f, C_TEXT_2).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
@@ -310,6 +309,7 @@ object SimpleTabsHelper {
                     for ((ai, label, icon) in rows) {
                         list.addView(gameRow(act, label, ai.packageName, icon,
                             updatedText(act, ai.packageName), "LAUNCH", true,
+                            onRowClick = { GameDetailActivity.start(act, ai.packageName, userId, label) },
                             onBtn = { BlackBoxCore.get().launchApk(ai.packageName, userId) },
                             onLongPress = { confirmUninstall(act, label, ai.packageName, userId) { refresh() } }
                         ))
@@ -394,9 +394,10 @@ object SimpleTabsHelper {
         top.addView(av, LinearLayout.LayoutParams(dp(act, 42), dp(act, 42)).apply { leftMargin = dp(act, 10) })
         root.addView(top, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act, 18) })
 
-        root.addView(tv(act, "MAXIM MODS", 12f, C_LABEL, bold = true).apply {
+        val sectionTv = tv(act, ModCatalog.section, 12f, C_LABEL, bold = true).apply {
             letterSpacing = 0.06f
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act, 6); leftMargin = dp(act, 4) })
+        }
+        root.addView(sectionTv, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act, 6); leftMargin = dp(act, 4) })
 
         val list = listScroll(act, root)
 
@@ -404,27 +405,32 @@ object SimpleTabsHelper {
             Thread {
                 val pm = act.packageManager
                 val core = BlackBoxCore.get()
-                val rows = SUPPORTED_MODS.filter {
+                val catalog = ModCatalog.load(act)
+                val secName = ModCatalog.section
+                val rows = catalog.filter {
                     query.isBlank() || it.name.contains(query, true) || it.pkg.contains(query, true)
                 }.map { mod ->
                     val host = try { pm.getApplicationInfo(mod.pkg, 0) } catch (_: Exception) { null }
                     val inVirt = try { core.isInstalled(mod.pkg, userId) } catch (_: Exception) { false }
                     val icon = try { host?.loadIcon(pm) } catch (_: Exception) { null }
-                    arrayOf<Any?>(mod, host != null, inVirt, icon, updatedText(act, mod.pkg))
+                    arrayOf<Any?>(mod, host != null, inVirt, icon, updatedText(act, mod.pkg) ?: mod.published.takeIf { it.isNotBlank() }?.let { "Updated on $it" })
                 }
                 act.runOnUiThread {
                     if (act.isFinishing || act.isDestroyed) return@runOnUiThread
+                    sectionTv.text = secName
                     list.removeAllViews()
                     if (rows.isEmpty()) {
                         list.addView(emptyState(act, "\uD83D\uDD0E", "No games found", "Try another keyword.", null) {})
                     }
                     for (r in rows) {
-                        val mod = r[0] as SupportedMod
+                        val mod = r[0] as ModInfo
                         val onHost = r[1] as Boolean
                         val inVirt = r[2] as Boolean
-                        val label = when { inVirt -> "LAUNCH"; else -> "INSTALL" }
+                        val label = if (inVirt) "LAUNCH" else "INSTALL"
                         list.addView(gameRow(act, mod.name, mod.pkg, r[3] as Drawable?, r[4] as String?,
                             label, inVirt || onHost,
+                            remoteIconUrl = mod.icon,
+                            onRowClick = { GameDetailActivity.start(act, mod.pkg, userId, mod.name) },
                             onBtn = { b ->
                                 when {
                                     inVirt -> BlackBoxCore.get().launchApk(mod.pkg, userId)
@@ -438,7 +444,7 @@ object SimpleTabsHelper {
                                             }
                                         }.start()
                                     }
-                                    else -> toast("Install ${mod.name} dari Play Store dulu")
+                                    else -> GameDetailActivity.start(act, mod.pkg, userId, mod.name)
                                 }
                             },
                             onLongPress = if (inVirt) ({

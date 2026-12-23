@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "section": "MAXIM MODS",
+  "mods": [
+    {
+      "name": "Hero Strike",
+      "package": "com.wolffun.herostrike",
+      "arch": "Arm64",
+      "target": "All",
+      "publisher": "Maxim Mods",
+      "published": "2026-12-23",
+      "price": "Free",
+      "icon": "",
+      "features": ["ESP (skip team)", "FOV Aim Sticky + Draw FOV", "Attack Speed", "Fast Reload", "Multiple Damage", "Skip Ads"],
+      "description": "Hero Strike is a fast-paced top-down MOBA shooter by Wolffun. Pick a hero, team up and battle other players in short, action-packed matches across multiple modes.",
+      "screenshots": []
+    },
+    {
+      "name": "Craft of Survival",
+      "package": "com.action.survival.craft.rpg",
+      "arch": "Arm64",
+      "target": "All",
+      "publisher": "Maxim Mods",
+      "published": "2026-12-23",
+      "price": "Free",
+      "icon": "",
+      "features": ["ESP", "Fast Gather", "Fast Loot", "Infinite Stamina", "Infinite Durability", "Multiple Damage"],
+      "description": "Craft of Survival is an open-world survival RPG. Gather resources, craft weapons and armor, build your base and fight monsters to survive.",
+      "screenshots": []
+    },
+    {
+      "name": "Mech Arena",
+      "package": "com.plarium.mechlegion",
+      "arch": "Arm64",
+      "target": "All",
+      "publisher": "Maxim Mods",
+      "published": "2026-12-23",
+      "price": "Free",
+      "icon": "",
+      "features": ["ESP (skip team)", "FOV Aim Sticky", "Fire Speed Slider", "Fast Reload", "Multiple Damage", "Anti Report", "Skip Ads"],
+      "description": "Mech Arena is a team-based mech shooter by Plarium. Customize your mechs with weapons and abilities and battle in fast 5v5 PvP matches.",
+      "screenshots": []
+    },
+    {
+      "name": "Gridpunk",
+      "package": "com.NeverGames.Gridpunk",
+      "arch": "Arm64",
+      "target": "All",
+      "publisher": "Maxim Mods",
+      "published": "2026-12-23",
+      "price": "Free",
+      "icon": "",
+      "features": ["ESP (skip team)", "FOV Aim Sticky", "Fire Speed", "2x Multiple Damage", "Unlimited Energy", "Anti Report", "Skip Ads"],
+      "description": "Gridpunk is a cyberpunk-styled online shooter. Fight in neon arenas, upgrade your gear and climb the leaderboards.",
+      "screenshots": []
+    },
+    {
+      "name": "LuvPlace",
+      "package": "com.hayagames.luvplace",
+      "arch": "Arm64",
+      "target": "All",
+      "publisher": "Maxim Mods",
+      "published": "2026-12-23",
+      "price": "Free",
+      "icon": "",
+      "features": ["Auto Fill", "Always Perfect", "No Reverse", "Always Fever", "Auto Stage"],
+      "description": "LuvPlace is a casual puzzle game by Haya Games. Clear stages, unlock stories and decorate your place.",
+      "screenshots": []
+    },
+    {
+      "name": "Legend of Neverland",
+      "package": "com.gameark.ggplay.lonsea",
+      "arch": "Arm64",
+      "target": "All",
+      "publisher": "Maxim Mods",
+      "published": "2026-12-23",
+      "price": "Free",
+      "icon": "",
+      "features": ["ESP Monster / Chest", "Multiple Crit Damage", "Skip Cutscene", "Skip Dialog", "Skip Ads"],
+      "description": "Legend of Neverland is a fantasy MMORPG with an open world, pets, dungeons and guild battles.",
+      "screenshots": []
+    },
+    {
+      "name": "Free Fire MAX",
+      "package": "com.dts.freefiremax",
+      "arch": "Arm64",
+      "target": "All",
+      "publisher": "Maxim Mods",
+      "published": "2026-12-23",
+      "price": "Free",
+      "icon": "",
+      "features": ["ESP Player (box, HP, armor, name/bot)"],
+      "description": "Free Fire MAX is a battle royale game by Garena with enhanced graphics. 50 players parachute onto an island and fight to be the last one standing.",
+      "screenshots": []
+    },
+    {
+      "name": "Oxide Survival Island",
+      "package": "com.catsbit.survival",
+      "arch": "Arm64",
+      "target": "All",
+      "publisher": "Maxim Mods",
+      "published": "2026-12-23",
+      "price": "Free",
+      "icon": "",
+      "features": ["ESP Player", "ESP Resource / Rock", "ESP Animal / NPC"],
+      "description": "Oxide: Survival Island is a multiplayer survival game. Gather, build, raid and survive on a dangerous island with other players.",
+      "screenshots": []
+    }
+  ]
+}
