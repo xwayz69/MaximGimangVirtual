@@ -77,12 +77,13 @@ class GmsManagerActivity : LoadingActivity() {
                 val lines = p.inputStream.bufferedReader().readLines()
                 p.destroy()
                 lines.filter {
-                    it.contains("FATAL", true) || it.contains("AndroidRuntime", true) ||
-                        it.contains("Exception", true) || it.contains("SIGSEGV", true) ||
-                        it.contains("SIGABRT", true) || it.contains("microg", true) ||
-                        it.contains("HCallbackProxy", true) || it.contains("BActivityThread", true) ||
-                        it.contains("AppInstrumentation", true)
-                }.takeLast(35).joinToString("\n")
+                    !it.contains("\tat ") && (
+                        it.contains("FATAL", true) || it.contains("Caused by", true) ||
+                        it.contains("IllegalStateException", true) || it.contains("AppInstrumentation", true) ||
+                        it.contains("SIGSEGV", true) || it.contains("SIGABRT", true) ||
+                        it.contains("microg", true) || it.contains("HCallbackProxy", true)
+                    )
+                }.takeLast(25).joinToString("\n")
             } catch (t: Throwable) {
                 "logcat err: ${t.message}"
             }

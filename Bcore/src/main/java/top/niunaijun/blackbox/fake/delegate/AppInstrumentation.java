@@ -128,11 +128,22 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
         ActivityCompat.fix(activity);
         int themeRes = info.getThemeResource();
         if (themeRes != 0) {
-            resetActivityTheme(activity);
-            activity.setTheme(themeRes);
+            applyThemePublic(activity, themeRes);
         }
         ensureAppCompatTheme(activity, themeRes);
         ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
+    }
+
+    private static void applyThemePublic(Activity activity, int themeRes) {
+        try {
+            resetActivityTheme(activity);
+            activity.setTheme(themeRes);
+            Resources.Theme fresh = activity.getResources().newTheme();
+            fresh.applyStyle(themeRes, true);
+            activity.getTheme().setTo(fresh);
+        } catch (Throwable t) {
+            Log.e(TAG, "applyThemePublic failed for theme=" + themeRes, t);
+        }
     }
 
     private static void resetActivityTheme(Activity activity) {
@@ -161,14 +172,14 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
                 } catch (Throwable ignored) {}
             }
             if (wab == 0) {
-                Log.w(TAG, "ensureAppCompatTheme: wab=0 for " + activity.getClass().getName() + " pkg=" + pkg);
+                Log.e(TAG, "ensureAppCompatTheme: wab=0 for " + activity.getClass().getName() + " pkg=" + pkg);
                 return;
             }
             android.content.res.TypedArray ta = activity.obtainStyledAttributes(new int[]{wab});
             boolean has = ta.hasValue(0);
             ta.recycle();
             if (has) return;
-            Log.w(TAG, "ensureAppCompatTheme: missing windowActionBar for " + activity.getClass().getName()
+            Log.e(TAG, "ensureAppCompatTheme: missing windowActionBar for " + activity.getClass().getName()
                     + " pkg=" + pkg + " currentTheme=" + currentTheme);
             String[] names = {
                 "Theme_AppCompat_DayNight_NoActionBar",
@@ -183,9 +194,8 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
                         try {
                             int id = styleCls.getField(n).getInt(null);
                             if (id != 0) {
-                                resetActivityTheme(activity);
-                                activity.setTheme(id);
-                                Log.w(TAG, "ensureAppCompatTheme: applied R$style." + n + " (" + id + ")");
+                                applyThemePublic(activity, id);
+                                Log.e(TAG, "ensureAppCompatTheme: applied R$style." + n + " (" + id + ")");
                                 return;
                             }
                         } catch (Throwable ignored) {}
@@ -195,9 +205,8 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             for (String n : new String[]{"Theme.AppCompat.DayNight.NoActionBar", "Theme.AppCompat.Light.DarkActionBar", "Theme.AppCompat"}) {
                 int id = res.getIdentifier(n, "style", pkg);
                 if (id != 0) {
-                    resetActivityTheme(activity);
-                    activity.setTheme(id);
-                    Log.w(TAG, "ensureAppCompatTheme: applied " + n + " (" + id + ")");
+                    applyThemePublic(activity, id);
+                    Log.e(TAG, "ensureAppCompatTheme: applied " + n + " (" + id + ")");
                     return;
                 }
             }
