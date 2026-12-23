@@ -13,6 +13,8 @@ class GmsViewModel(private val mRepo: GmsRepository) : BaseViewModel() {
 
     val mUpdateInstalledLiveData = MutableLiveData<GmsInstallBean>()
 
+    val mProgressLiveData = MutableLiveData<Pair<String, Int>>()
+
     fun getInstalledUser() {
         launchOnUI {
             mRepo.getGmsInstalledList(mInstalledLiveData)
@@ -21,7 +23,9 @@ class GmsViewModel(private val mRepo: GmsRepository) : BaseViewModel() {
 
     fun installGms(userID: Int) {
         launchOnUI {
-            mRepo.installGms(userID,mUpdateInstalledLiveData)
+            mRepo.installGms(userID, mUpdateInstalledLiveData) { msg, pct ->
+                mProgressLiveData.postValue(msg to pct)
+            }
         }
     }
 

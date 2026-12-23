@@ -10,8 +10,10 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.ViewModelProvider
 import com.afollestad.materialdialogs.MaterialDialog
 import com.onebitmonochrome.blacksbbox.R
@@ -28,6 +30,9 @@ class GmsManagerActivity : LoadingActivity() {
     private lateinit var viewModel: GmsViewModel
     private lateinit var listLayout: LinearLayout
     private var items: List<GmsBean> = emptyList()
+    private var progressDialog: AlertDialog? = null
+    private var progressText: TextView? = null
+    private var progressBar: ProgressBar? = null
 
     private val BG = "#0B0F19"
     private val SURFACE = "#141A29"
@@ -188,9 +193,14 @@ class GmsManagerActivity : LoadingActivity() {
             items = it.sortedBy { b -> b.userID }
             render()
         }
+        viewModel.mProgressLiveData.observe(this) { (msg, pct) ->
+            progressText?.text = msg
+            progressBar?.progress = pct
+        }
         viewModel.mUpdateInstalledLiveData.observe(this) { result ->
             if (result == null) return@observe
             hideLoading()
+            dismissProgressDialog()
             items.firstOrNull { it.userID == result.userID }?.let {
                 it.isInstalledGms = result.isInstalledGms
                 it.hasGmsTraces = result.hasGmsTraces
@@ -238,12 +248,48 @@ class GmsManagerActivity : LoadingActivity() {
         }.start()
     }
 
+    private fun showProgressDialog(initialMsg: String) {
+        dismissProgressDialog()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = round(SURFACE, 20)
+            setPadding(dp(22), dp(22), dp(22), dp(24))
+        }
+        val titleTv = tv(initialMsg, 15f, bold = true).apply {
+            gravity = Gravity.CENTER
+        }
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(c(ACCENT))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(c("#3A4152"))
+        }
+        box.addView(titleTv, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+        box.addView(bar, LinearLayout.LayoutParams(-1, dp(8)))
+        progressText = titleTv
+        progressBar = bar
+        progressDialog = AlertDialog.Builder(this)
+            .setView(box)
+            .setCancelable(false)
+            .create().apply {
+                window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+                show()
+            }
+    }
+
+    private fun dismissProgressDialog() {
+        try { progressDialog?.dismiss() } catch (_: Exception) {}
+        progressDialog = null
+        progressText = null
+        progressBar = null
+    }
+
     private fun confirmInstall(userID: Int) {
         MaterialDialog(this).show {
             title(R.string.enable_gms)
             message(text = "Download & add official Google Play services (≈400 MB) to Slot $userID?")
             positiveButton(R.string.done) {
-                showLoading()
+                showProgressDialog("Downloading Google Services Framework... 0%")
                 viewModel.installGms(userID)
             }
             negativeButton(R.string.cancel)
