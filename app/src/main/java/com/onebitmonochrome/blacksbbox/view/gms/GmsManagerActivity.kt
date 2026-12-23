@@ -268,20 +268,38 @@ class GmsManagerActivity : LoadingActivity() {
     private fun openAddGoogleAccount(userID: Int) {
         toast("Opening Google Sign-In...")
         Thread {
-            BAccountManager.get().addGoogleAccount(userID) {
-                try {
-                    val intent = Intent().apply {
-                        setClassName("com.google.android.gms", "org.microg.gms.auth.login.LoginActivity")
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val bpm = BlackBoxCore.getBPackageManager()
+            val bam = BlackBoxCore.getBActivityManager()
+            val candidates = mutableListOf(
+                Intent().setClassName("com.google.android.gms", "org.microg.gms.auth.login.LoginActivity"),
+                Intent().setClassName("com.google.android.gms", "org.microg.gms.ui.SettingsActivity"),
+                Intent("android.settings.ADD_ACCOUNT_SETTINGS").setPackage("com.google.android.gms"),
+                Intent().setClassName("com.google.android.gms", "com.google.android.gms.auth.uiflows.addaccount.AccountIntroActivity")
+            )
+            bpm.getLaunchIntentForPackage("com.google.android.gms", userID)?.let { candidates.add(it) }
+            bpm.getLaunchIntentForPackage("com.android.vending", userID)?.let { candidates.add(it) }
+
+            var launched = false
+            var lastCode = -1
+            for (intent in candidates) {
+                val ri = try { bpm.resolveActivity(intent, 0, null, userID) } catch (_: Throwable) { null }
+                if (ri?.activityInfo != null) {
+                    intent.setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    lastCode = try { bam.startActivityWithResult(intent, userID) } catch (_: Throwable) { -2 }
+                    if (lastCode == 0) {
+                        launched = true
+                        break
                     }
-                    BlackBoxCore.get().startActivity(intent, userID)
-                } catch (_: Throwable) {
-                    val ok = try {
-                        BlackBoxCore.get().launchApk("com.google.android.gms", userID)
-                    } catch (_: Throwable) { false }
-                    if (!ok) {
-                        runOnUiThread { toast("Could not open microG login, try Clean reinstall") }
-                    }
+                }
+            }
+            if (!launched) {
+                val actCount = try {
+                    bpm.getPackageInfo("com.google.android.gms", android.content.pm.PackageManager.GET_ACTIVITIES, userID)
+                        ?.activities?.size ?: -1
+                } catch (_: Throwable) { -1 }
+                runOnUiThread {
+                    toast("Login activity not found (acts=$actCount, code=$lastCode). Try Clean reinstall.")
                 }
             }
         }.start()
