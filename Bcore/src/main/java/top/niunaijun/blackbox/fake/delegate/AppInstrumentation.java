@@ -528,12 +528,70 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
     public void callActivityOnCreate(Activity activity, Bundle icicle, PersistableBundle persistentState) {
         checkActivity(activity);
         super.callActivityOnCreate(activity, icicle, persistentState);
+        attachLoginWebViewDiagnostics(activity);
     }
 
     @Override
     public void callActivityOnCreate(Activity activity, Bundle icicle) {
         checkActivity(activity);
         super.callActivityOnCreate(activity, icicle);
+        attachLoginWebViewDiagnostics(activity);
+    }
+
+    private android.webkit.WebView findWebView(android.view.View view) {
+        if (view instanceof android.webkit.WebView) {
+            return (android.webkit.WebView) view;
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) view;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                android.webkit.WebView found = findWebView(vg.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private void attachLoginWebViewDiagnostics(Activity activity) {
+        if (activity == null || !"org.microg.gms.auth.login.LoginActivity".equals(activity.getClass().getName())) {
+            return;
+        }
+        try {
+            android.webkit.WebView wv = findWebView(activity.getWindow().getDecorView());
+            if (wv == null) {
+                Log.e(TAG, "DIAG_WV: WebView not found in LoginActivity");
+                return;
+            }
+            wv.setWebChromeClient(new android.webkit.WebChromeClient() {
+                @Override
+                public boolean onConsoleMessage(android.webkit.ConsoleMessage msg) {
+                    Log.e(TAG, "DIAG_WV_JS [" + msg.messageLevel() + "] " + msg.message()
+                            + " (" + msg.sourceId() + ":" + msg.lineNumber() + ")");
+                    return super.onConsoleMessage(msg);
+                }
+            });
+            android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+            Runnable probe = new Runnable() {
+                int count = 0;
+                @Override
+                public void run() {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    count++;
+                    Log.e(TAG, "DIAG_WV #" + count + " url=" + wv.getUrl() + " vis=" + wv.getVisibility()
+                            + " progress=" + wv.getProgress());
+                    wv.evaluateJavascript(
+                            "(function(){return 'mm='+(typeof window.mm)+' title='+(document.title||'')+' url='+location.href+' text='+(document.body?document.body.innerText.substring(0,250).replace(/\\n/g,' '):'null');})()",
+                            value -> Log.e(TAG, "DIAG_WV_DOM #" + count + ": " + value)
+                    );
+                    if (count < 4) {
+                        handler.postDelayed(this, 2500);
+                    }
+                }
+            };
+            handler.postDelayed(probe, 2500);
+        } catch (Throwable t) {
+            Log.e(TAG, "DIAG_WV init error", t);
+        }
     }
 
     @Override
