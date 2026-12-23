@@ -64,12 +64,15 @@ class GmsManagerActivity : LoadingActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::viewModel.isInitialized) {
+            refresh()
+        }
         val crashFile = java.io.File(BlackBoxCore.getContext().filesDir, "last_guest_crash.txt")
         val traceFile = java.io.File(BlackBoxCore.getContext().filesDir, "guest_trace.txt")
-        val hasActivity = crashFile.exists() || traceFile.exists()
-        if (!hasActivity) return
-        if (crashFile.exists()) crashFile.delete()
         if (traceFile.exists()) traceFile.delete()
+        if (!crashFile.exists()) return
+        val crashText = try { crashFile.readText() } catch (_: Throwable) { "" }
+        crashFile.delete()
 
         Thread {
             val log = try {
@@ -77,16 +80,17 @@ class GmsManagerActivity : LoadingActivity() {
                 val lines = p.inputStream.bufferedReader().readLines()
                 p.destroy()
                 saveFullLog(lines.joinToString("\n"))
-                lines.filter {
-                    !it.contains("\tat ") && (
-                        it.contains("FATAL", true) || it.contains("Caused by", true) ||
-                        it.contains("IllegalStateException", true) || it.contains("AppInstrumentation", true) ||
-                        it.contains("SIGSEGV", true) || it.contains("SIGABRT", true) ||
-                        it.contains("microg", true) || it.contains("HCallbackProxy", true)
-                    )
-                }.takeLast(25).joinToString("\n")
+                crashText.ifBlank {
+                    lines.filter {
+                        !it.contains("\tat ") && (
+                            it.contains("FATAL", true) || it.contains("Caused by", true) ||
+                            it.contains("IllegalStateException", true) || it.contains("AppInstrumentation", true) ||
+                            it.contains("SIGSEGV", true) || it.contains("SIGABRT", true)
+                        )
+                    }.takeLast(25).joinToString("\n")
+                }
             } catch (t: Throwable) {
-                "logcat err: ${t.message}"
+                crashText.ifBlank { "logcat err: ${t.message}" }
             }
             if (log.isNotBlank()) {
                 runOnUiThread {
