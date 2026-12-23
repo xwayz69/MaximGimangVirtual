@@ -119,6 +119,33 @@ class MainActivity : LoadingActivity() {
         }
     }
 
+    private val googleAccountPicker =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            val name = res.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
+            if (!name.isNullOrBlank()) {
+                SimpleTabsHelper.setSignedInAccount(this, name)
+                toast("Signed in: $name")
+                viewBinding.bottomNav.visibility = android.view.View.VISIBLE
+                updateBottomNavTabs()
+                viewBinding.bottomNav.selectedItemId = R.id.nav_installed
+            }
+        }
+
+    fun setCurrentUserForDev(userId: Int) {
+        currentUser = userId
+    }
+
+    private fun launchGoogleAccountPicker() {
+        try {
+            val intent = android.accounts.AccountManager.newChooseAccountIntent(
+                null, null, arrayOf("com.google"), null, null, null, null
+            )
+            googleAccountPicker.launch(intent)
+        } catch (e: Exception) {
+            toast("Google Account picker error: ${e.message}")
+        }
+    }
+
     private fun updateBottomNavTabs() {
         val menu = viewBinding.bottomNav.menu
         val activated = SimpleTabsHelper.isSpaceActivated(this)
@@ -131,53 +158,78 @@ class MainActivity : LoadingActivity() {
         if (!(activated && devMode) && viewBinding.bottomNav.selectedItemId == R.id.nav_developer) {
             viewBinding.bottomNav.selectedItemId = R.id.nav_more
         }
+        if (viewBinding.bottomNav.selectedItemId == R.id.nav_more) {
+            viewBinding.tabContainer.removeAllViews()
+            viewBinding.tabContainer.addView(
+                SimpleTabsHelper.buildMoreTab(this, currentUser, { launchGoogleAccountPicker() }) {
+                    updateBottomNavTabs()
+                }
+            )
+        }
+    }
+
+    private fun showSignInGate() {
+        viewBinding.toolbarLayout.root.visibility = android.view.View.GONE
+        viewBinding.contentCard.visibility = android.view.View.GONE
+        viewBinding.freezeFab.visibility = android.view.View.GONE
+        viewBinding.bottomNav.visibility = android.view.View.GONE
+        viewBinding.tabContainer.visibility = android.view.View.VISIBLE
+        viewBinding.tabContainer.removeAllViews()
+        viewBinding.tabContainer.addView(
+            SimpleTabsHelper.buildSignInScreen(
+                this,
+                onSignIn = { launchGoogleAccountPicker() },
+                onNotNow = {
+                    androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                        .edit().putBoolean(SimpleTabsHelper.PREF_SKIP_LOGIN, true).apply()
+                    viewBinding.bottomNav.visibility = android.view.View.VISIBLE
+                    updateBottomNavTabs()
+                    viewBinding.bottomNav.selectedItemId = R.id.nav_games
+                }
+            )
+        )
     }
 
     private fun initBottomNav() {
         updateBottomNavTabs()
         viewBinding.bottomNav.setOnItemSelectedListener { item ->
+            viewBinding.toolbarLayout.root.visibility = android.view.View.GONE
+            viewBinding.contentCard.visibility = android.view.View.GONE
+            viewBinding.freezeFab.visibility = android.view.View.GONE
+            viewBinding.tabContainer.visibility = android.view.View.VISIBLE
+            viewBinding.tabContainer.removeAllViews()
             when (item.itemId) {
                 R.id.nav_installed -> {
-                    viewBinding.toolbarLayout.root.visibility = android.view.View.VISIBLE
-                    viewBinding.contentCard.visibility = android.view.View.VISIBLE
-                    viewBinding.freezeFab.visibility = android.view.View.VISIBLE
-                    viewBinding.tabContainer.visibility = android.view.View.GONE
+                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildInstalledTab(this, 0))
                     true
                 }
                 R.id.nav_games -> {
-                    viewBinding.toolbarLayout.root.visibility = android.view.View.GONE
-                    viewBinding.contentCard.visibility = android.view.View.GONE
-                    viewBinding.freezeFab.visibility = android.view.View.GONE
-                    viewBinding.tabContainer.visibility = android.view.View.VISIBLE
-                    viewBinding.tabContainer.removeAllViews()
-                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildGamesTab(this, currentUser))
+                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildGamesTab(this, 0))
                     true
                 }
                 R.id.nav_developer -> {
-                    viewBinding.toolbarLayout.root.visibility = android.view.View.GONE
-                    viewBinding.contentCard.visibility = android.view.View.GONE
-                    viewBinding.freezeFab.visibility = android.view.View.GONE
-                    viewBinding.tabContainer.visibility = android.view.View.VISIBLE
-                    viewBinding.tabContainer.removeAllViews()
-                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildDeveloperTab(this, currentUser))
+                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildDeveloperTab(this))
                     true
                 }
                 R.id.nav_more -> {
-                    viewBinding.toolbarLayout.root.visibility = android.view.View.GONE
-                    viewBinding.contentCard.visibility = android.view.View.GONE
-                    viewBinding.freezeFab.visibility = android.view.View.GONE
-                    viewBinding.tabContainer.visibility = android.view.View.VISIBLE
-                    viewBinding.tabContainer.removeAllViews()
-                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildMoreTab(this, currentUser) {
-                        updateBottomNavTabs()
-                    })
+                    viewBinding.tabContainer.addView(
+                        SimpleTabsHelper.buildMoreTab(this, 0, { launchGoogleAccountPicker() }) {
+                            updateBottomNavTabs()
+                        }
+                    )
                     true
                 }
                 else -> false
             }
         }
-        viewBinding.bottomNav.selectedItemId =
-            if (SimpleTabsHelper.isSpaceActivated(this)) R.id.nav_installed else R.id.nav_games
+        val sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+        if (!SimpleTabsHelper.isSpaceActivated(this) && !sp.getBoolean(SimpleTabsHelper.PREF_SKIP_LOGIN, false)) {
+            showSignInGate()
+        } else {
+            viewBinding.bottomNav.visibility = android.view.View.VISIBLE
+            viewBinding.bottomNav.selectedItemId =
+                if (SimpleTabsHelper.isSpaceActivated(this)) R.id.nav_installed else R.id.nav_games
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
