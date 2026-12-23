@@ -20,6 +20,7 @@ import top.niunaijun.blackbox.core.system.BProcessManagerService;
 import top.niunaijun.blackbox.core.system.ISystemService;
 import top.niunaijun.blackbox.core.system.ProcessRecord;
 import top.niunaijun.blackbox.core.system.pm.BPackageManagerService;
+import top.niunaijun.blackbox.core.system.user.BUserHandle;
 import top.niunaijun.blackbox.core.system.user.BUserManagerService;
 import top.niunaijun.blackbox.entity.AppConfig;
 import top.niunaijun.blackbox.entity.UnbindRecord;
@@ -188,6 +189,8 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
             ActivityManager.RunningAppProcessInfo runningAppProcessInfo = runningProcessMap.get(processRecord.pid);
             if (runningAppProcessInfo != null) {
                 runningAppProcessInfo.processName = processRecord.processName;
+                runningAppProcessInfo.pkgList = new String[]{processRecord.getPackageName()};
+                runningAppProcessInfo.uid = BUserHandle.getUid(userId, processRecord.buid);
                 appProcessInfo.mAppProcessInfoList.add(runningAppProcessInfo);
             }
         }

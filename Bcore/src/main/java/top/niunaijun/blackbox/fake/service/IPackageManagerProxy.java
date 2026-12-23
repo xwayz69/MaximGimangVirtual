@@ -736,6 +736,48 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         }
     }
 
+    @ProxyMethod("getNameForUid")
+    public static class GetNameForUid extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            int uid = (Integer) args[0];
+            if (uid == BlackBoxCore.getHostUid()) {
+                uid = BActivityThread.getBUid();
+                args[0] = uid;
+            }
+            String[] packagesForUid = BlackBoxCore.getBPackageManager().getPackagesForUid(uid);
+            Slog.d(TAG, uid + " , " + BActivityThread.getAppProcessName() + " GetNameForUid: " + Arrays.toString(packagesForUid));
+            if (packagesForUid != null && packagesForUid.length > 0) {
+                return packagesForUid[0];
+            }
+            return method.invoke(who, args);
+        }
+    }
+
+    @ProxyMethod("getNamesForUids")
+    public static class GetNamesForUids extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            int[] uids = (int[]) args[0];
+            if (uids == null) {
+                return method.invoke(who, args);
+            }
+            String[] names = new String[uids.length];
+            for (int i = 0; i < uids.length; i++) {
+                int uid = uids[i];
+                if (uid == BlackBoxCore.getHostUid()) {
+                    uid = BActivityThread.getBUid();
+                }
+                String[] pkgs = BlackBoxCore.getBPackageManager().getPackagesForUid(uid);
+                if (pkgs != null && pkgs.length > 0) {
+                    names[i] = pkgs[0];
+                }
+            }
+            Slog.d(TAG, BActivityThread.getAppProcessName() + " GetNamesForUids: " + Arrays.toString(names));
+            return names;
+        }
+    }
+
     @ProxyMethod("getInstallerPackageName")
     public static class GetInstallerPackageName extends MethodHook {
         @Override
