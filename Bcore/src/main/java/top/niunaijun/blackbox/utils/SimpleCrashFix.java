@@ -44,7 +44,17 @@ public class SimpleCrashFix {
             Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
                 @Override
                 public void uncaughtException(Thread thread, Throwable throwable) {
-                    
+                    try {
+                        java.io.File f = new java.io.File(BlackBoxCore.getContext().getFilesDir(), "last_guest_crash.txt");
+                        java.io.StringWriter sw = new java.io.StringWriter();
+                        throwable.printStackTrace(new java.io.PrintWriter(sw));
+                        String pkg = BlackBoxCore.getAppPackageName();
+                        String text = "pkg=" + pkg + " thread=" + thread.getName() + "\n" + sw.toString();
+                        java.io.FileWriter fw = new java.io.FileWriter(f, false);
+                        fw.write(text.length() > 3000 ? text.substring(0, 3000) : text);
+                        fw.close();
+                    } catch (Throwable ignored) {}
+
                     if (isNullContextCrash(throwable)) {
                         Slog.w(TAG, "Caught null context crash, preventing crash: " + throwable.getMessage());
                         BlackBoxCore.get().sendLogs("CRASH DETECTED (Caught/NullContext): " + throwable.getMessage(), true);

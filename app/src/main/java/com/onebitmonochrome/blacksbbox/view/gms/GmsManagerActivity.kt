@@ -266,10 +266,23 @@ class GmsManagerActivity : LoadingActivity() {
     }
 
     private fun openAddGoogleAccount(userID: Int) {
+        val crashFile = java.io.File(BlackBoxCore.getContext().filesDir, "last_guest_crash.txt")
+        if (crashFile.exists()) crashFile.delete()
         toast("Opening Google Sign-In...")
         Thread {
             BAccountManager.get().addGoogleAccount(userID) { err ->
-                runOnUiThread { toast("Auth: $err") }
+                runOnUiThread {
+                    val crash = if (crashFile.exists()) crashFile.readText().take(900) else ""
+                    if (crash.isNotBlank()) {
+                        AlertDialog.Builder(this)
+                            .setTitle("microG Crash ($err)")
+                            .setMessage(crash)
+                            .setPositiveButton("OK", null)
+                            .show()
+                    } else {
+                        toast("Auth: $err")
+                    }
+                }
                 val bpm = BlackBoxCore.getBPackageManager()
                 val bam = BlackBoxCore.getBActivityManager()
                 val candidates = mutableListOf(
