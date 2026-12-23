@@ -291,6 +291,18 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
         }
 
         try {
+            Application app = activity.getApplication();
+            Resources appRes = app != null ? app.getResources() : null;
+            if (appRes != null) {
+                if (forceResourcesOnContextChain(activity, appRes)) {
+                    Log.w(TAG, "Synced activity resources from Application for pkg=" + pkg);
+                }
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+
+        try {
             Context packageContext = activity.createPackageContext(pkg,
                     Context.CONTEXT_INCLUDE_CODE | Context.CONTEXT_IGNORE_SECURITY);
             Resources packageRes = packageContext.getResources();
