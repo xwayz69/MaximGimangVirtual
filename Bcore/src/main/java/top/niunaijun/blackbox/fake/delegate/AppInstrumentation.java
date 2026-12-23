@@ -126,8 +126,10 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
         logActivityDataPath(activity);
         ensureActivityResourceContext(activity);
         ActivityCompat.fix(activity);
-        if (info.theme != 0) {
-            activity.getTheme().applyStyle(info.theme, true);
+        int themeRes = info.getThemeResource();
+        if (themeRes != 0) {
+            activity.setTheme(themeRes);
+            activity.getTheme().applyStyle(themeRes, true);
         }
         ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
     }
