@@ -327,7 +327,11 @@ public class PackageManagerCompat {
         ai.publicSourceDir = sourceDir;
         ai.sourceDir = sourceDir;
         ai.uid = p.mExtras.appId;
-        hydrateSplitApkPathsFromHost(ai);
+        // Only apps cloned from the phone may borrow its split APKs. An APK installed from
+        // a file (microG) must never load the splits of the phone's Google Play Services.
+        if (p.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
+            hydrateSplitApkPathsFromHost(ai);
+        }
 
 
         if (BuildCompat.isL()) {
