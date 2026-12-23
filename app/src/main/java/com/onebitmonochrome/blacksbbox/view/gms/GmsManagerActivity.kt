@@ -158,15 +158,32 @@ class GmsManagerActivity : LoadingActivity() {
         card.addView(head)
 
         card.addView(tv(
-            if (bean.isInstalledGms) "Google services are added to this slot"
+            if (bean.isInstalledGms) "Google services added"
             else "Google services are not added to this slot yet",
             13f, TEXT2
         ).apply { setPadding(0, dp(10), 0, dp(10)) })
 
-        card.addView(filledBtn(if (bean.isInstalledGms) "Remove Google services" else "Add Google services") {
-            if (bean.isInstalledGms) confirmUninstall(bean.userID) else confirmInstall(bean.userID)
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        card.addView(outlineBtn("Restart services") { restartServices(bean.userID) }, LinearLayout.LayoutParams(-1, -2))
+        if (bean.isInstalledGms) {
+            card.addView(filledBtn("Add account") { openAddGoogleAccount(bean.userID) },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(outlineBtn("Restart services") { restartServices(bean.userID) },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) })
+            row.addView(outlineBtn("Clean reinstall") { confirmCleanReinstall(bean.userID) },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) })
+            card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            card.addView(tv("Remove Google services", 14f, "#EF4444").apply {
+                gravity = Gravity.CENTER
+                background = round(BG, 14, "#EF4444")
+                setPadding(0, dp(12), 0, dp(12))
+                setOnClickListener { confirmUninstall(bean.userID) }
+            }, LinearLayout.LayoutParams(-1, -2))
+        } else {
+            card.addView(filledBtn("Add Google services") { confirmInstall(bean.userID) },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            card.addView(outlineBtn("Restart services") { restartServices(bean.userID) },
+                LinearLayout.LayoutParams(-1, -2))
+        }
 
         val wrap = FrameLayout(this)
         wrap.addView(card, FrameLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
@@ -236,6 +253,40 @@ class GmsManagerActivity : LoadingActivity() {
             } catch (_: Exception) {}
             runOnUiThread { refresh() }
         }.start()
+    }
+
+    private fun openAddGoogleAccount(userID: Int) {
+        Thread {
+            val core = BlackBoxCore.get()
+            val launched = try {
+                val intent = Intent().apply {
+                    setClassName("com.google.android.gms", "com.google.android.gms.auth.uiflows.addaccount.AccountIntroActivity")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                core.startActivity(intent, userID)
+                true
+            } catch (_: Throwable) {
+                false
+            }
+            if (!launched) {
+                core.launchApk("com.android.vending", userID)
+            }
+        }.start()
+    }
+
+    private fun confirmCleanReinstall(userID: Int) {
+        MaterialDialog(this).show {
+            title(text = "Clean reinstall?")
+            message(text = "Remove Google services data in Slot $userID and reinstall?")
+            positiveButton(R.string.done) {
+                showProgressDialog("Downloading Google Services Framework... 0%")
+                Thread {
+                    try { BlackBoxCore.get().wipeGms(userID) } catch (_: Throwable) {}
+                    runOnUiThread { viewModel.installGms(userID) }
+                }.start()
+            }
+            negativeButton(R.string.cancel)
+        }
     }
 
     private fun restartServices(userID: Int) {

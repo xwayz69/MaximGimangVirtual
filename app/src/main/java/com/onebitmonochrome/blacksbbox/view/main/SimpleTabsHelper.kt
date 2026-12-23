@@ -130,6 +130,117 @@ object SimpleTabsHelper {
         act.findViewById<BottomNavigationView>(R.id.bottom_nav)?.selectedItemId = id
     }
 
+    fun launchGameWithGmsCheck(ctx: android.content.Context, pkg: String, userId: Int) {
+        val core = BlackBoxCore.get()
+        val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        if (core.isInstallGms(userId) || sp.getBoolean("skip_gms_warn", false)) {
+            core.launchApk(pkg, userId)
+            return
+        }
+        val d = ctx.resources.displayMetrics.density
+        fun dpx(v: Int) = (v * d).toInt()
+        fun rbg(fill: String, r: Int, stroke: String? = null) = GradientDrawable().apply {
+            setColor(Color.parseColor(fill))
+            cornerRadius = dpx(r).toFloat()
+            if (stroke != null) setStroke(dpx(1), Color.parseColor(stroke))
+        }
+
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = rbg(C_SURFACE, 24)
+            setPadding(dpx(22), dpx(24), dpx(22), dpx(18))
+        }
+        box.addView(TextView(ctx).apply {
+            text = "⚠"
+            textSize = 22f
+            setTextColor(Color.parseColor(C_ACCENT))
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#16336B"))
+                setStroke(dpx(1), Color.parseColor("#3D6FD8"))
+            }
+        }, LinearLayout.LayoutParams(dpx(56), dpx(56)).apply { bottomMargin = dpx(16) })
+
+        box.addView(TextView(ctx).apply {
+            text = "Google login won't work"
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpx(10) })
+
+        box.addView(TextView(ctx).apply {
+            text = "Google services are not added yet. Google sign-in inside the game won't work without adding Google services and an account. You can set it up now or launch anyway."
+            textSize = 13f
+            setTextColor(Color.parseColor(C_TEXT_2))
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.15f)
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpx(16) })
+
+        val cb = CheckBox(ctx).apply {
+            text = "Don't show this again"
+            setTextColor(Color.parseColor(C_TEXT_2))
+            textSize = 13f
+            buttonTintList = ColorStateList.valueOf(Color.parseColor(C_TEXT_2))
+        }
+        box.addView(cb, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dpx(18) })
+
+        var dlg: androidx.appcompat.app.AlertDialog? = null
+        fun saveSkip() {
+            if (cb.isChecked) sp.edit().putBoolean("skip_gms_warn", true).apply()
+        }
+
+        box.addView(TextView(ctx).apply {
+            text = "MANAGE GOOGLE SERVICES"
+            textSize = 13f
+            letterSpacing = 0.05f
+            setTextColor(Color.parseColor(C_ON_ACCENT))
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = rbg(C_ACCENT, 24)
+            setPadding(0, dpx(13), 0, dpx(13))
+            setOnClickListener {
+                saveSkip(); dlg?.dismiss()
+                GmsManagerActivity.start(ctx)
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpx(10) })
+
+        box.addView(TextView(ctx).apply {
+            text = "LAUNCH ANYWAY"
+            textSize = 13f
+            letterSpacing = 0.05f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = rbg(C_SURFACE, 24, "#4A5163")
+            setPadding(0, dpx(13), 0, dpx(13))
+            setOnClickListener {
+                saveSkip(); dlg?.dismiss()
+                core.launchApk(pkg, userId)
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpx(10) })
+
+        box.addView(TextView(ctx).apply {
+            text = "CLOSE"
+            textSize = 13f
+            letterSpacing = 0.05f
+            setTextColor(Color.parseColor(C_TEXT_2))
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, dpx(10), 0, dpx(6))
+            setOnClickListener { dlg?.dismiss() }
+        }, LinearLayout.LayoutParams(-1, -2))
+
+        dlg = androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setView(box)
+            .create().apply {
+                window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+                show()
+            }
+    }
+
     /** Style the bottom navigation like Aadil (icons only, label when selected). */
     fun styleBottomNav(act: MainActivity) {
         val nav = act.findViewById<BottomNavigationView>(R.id.bottom_nav) ?: return
@@ -339,7 +450,7 @@ object SimpleTabsHelper {
                         list.addView(gameRow(act, label, ai.packageName, icon,
                             updatedText(act, ai.packageName), "LAUNCH", true,
                             onRowClick = { GameDetailActivity.start(act, ai.packageName, userId, label) },
-                            onBtn = { BlackBoxCore.get().launchApk(ai.packageName, userId) },
+                            onBtn = { launchGameWithGmsCheck(act, ai.packageName, userId) },
                             onLongPress = { confirmUninstall(act, label, ai.packageName, userId) { refresh() } }
                         ))
                     }
@@ -462,7 +573,7 @@ object SimpleTabsHelper {
                             onRowClick = { GameDetailActivity.start(act, mod.pkg, userId, mod.name) },
                             onBtn = { b ->
                                 when {
-                                    inVirt -> BlackBoxCore.get().launchApk(mod.pkg, userId)
+                                    inVirt -> launchGameWithGmsCheck(act, mod.pkg, userId)
                                     onHost -> {
                                         b.text = "..."
                                         Thread {

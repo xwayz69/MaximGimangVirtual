@@ -249,7 +249,7 @@ class GameDetailActivity : AppCompatActivity() {
     private fun onMainClick() {
         if (busy) return
         if (inVirtual()) {
-            BlackBoxCore.get().launchApk(pkg, userId)
+            com.onebitmonochrome.blacksbbox.view.main.SimpleTabsHelper.launchGameWithGmsCheck(this, pkg, userId)
             return
         }
         if (hostInfo() == null) {
