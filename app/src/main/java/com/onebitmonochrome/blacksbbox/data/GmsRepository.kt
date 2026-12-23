@@ -34,6 +34,14 @@ class GmsRepository {
             Triple("com.google.android.gms", "gms.apk", "Google Play services"),
             Triple("com.android.vending", "vending.apk", "Google Play Store")
         )
+
+        fun hasCachedGms(ctx: Context): Boolean {
+            val cacheDir = File(ctx.filesDir, "gms_cache")
+            return GMS_PACKAGES.all { (_, fileName, _) ->
+                val f = File(cacheDir, fileName)
+                f.exists() && f.length() > 1024L
+            }
+        }
     }
 
     private fun resolveViaDoh(host: String): String? {

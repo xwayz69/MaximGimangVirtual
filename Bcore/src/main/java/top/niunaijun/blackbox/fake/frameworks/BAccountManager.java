@@ -80,6 +80,42 @@ public class BAccountManager extends BlackManager<IBAccountManagerService> {
         return null;
     }
 
+    public Account[] getAccountsForUser(String type, int userId) {
+        try {
+            return getService().getAccountsAsUser(type, userId);
+        } catch (RemoteException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    public void addGoogleAccount(final int userId, final Runnable onFallback) {
+        try {
+            getService().addAccountAsUser(new IAccountManagerResponse.Stub() {
+                @Override
+                public void onResult(Bundle value) {
+                    if (value != null && value.containsKey(android.accounts.AccountManager.KEY_INTENT)) {
+                        android.content.Intent intent = value.getParcelable(android.accounts.AccountManager.KEY_INTENT);
+                        if (intent != null) {
+                            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                            top.niunaijun.blackbox.BlackBoxCore.get().startActivity(intent, userId);
+                            return;
+                        }
+                    }
+                    if (onFallback != null) onFallback.run();
+                }
+
+                @Override
+                public void onError(int errorCode, String errorMessage) {
+                    if (onFallback != null) onFallback.run();
+                }
+            }, "com.google", null, null, true, null, userId);
+        } catch (Throwable e) {
+            e.printStackTrace();
+            if (onFallback != null) onFallback.run();
+        }
+    }
+
     public void getAccountByTypeAndFeatures(IAccountManagerResponse response, String accountType,
                                             String[] features) {
         try {

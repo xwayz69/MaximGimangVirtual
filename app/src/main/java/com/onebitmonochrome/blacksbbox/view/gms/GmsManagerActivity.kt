@@ -18,10 +18,12 @@ import androidx.lifecycle.ViewModelProvider
 import com.afollestad.materialdialogs.MaterialDialog
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.bean.GmsBean
+import com.onebitmonochrome.blacksbbox.data.GmsRepository
 import com.onebitmonochrome.blacksbbox.util.InjectionUtil
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.LoadingActivity
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.fake.frameworks.BAccountManager
 
 
 /** Aadil-style "Manage Google Services" screen (built programmatically). */
@@ -157,9 +159,17 @@ class GmsManagerActivity : LoadingActivity() {
         }
         card.addView(head)
 
+        val accName = if (bean.isInstalledGms) {
+            try {
+                BAccountManager.get().getAccountsForUser("com.google", bean.userID)?.firstOrNull()?.name
+            } catch (_: Throwable) { null }
+        } else null
         card.addView(tv(
-            if (bean.isInstalledGms) "Google services added"
-            else "Google services are not added to this slot yet",
+            when {
+                !bean.isInstalledGms -> "Google services are not added to this slot yet"
+                !accName.isNullOrBlank() -> "Signed in: $accName"
+                else -> "Google services added, no Google account yet"
+            },
             13f, TEXT2
         ).apply { setPadding(0, dp(10), 0, dp(10)) })
 
@@ -256,20 +266,15 @@ class GmsManagerActivity : LoadingActivity() {
     }
 
     private fun openAddGoogleAccount(userID: Int) {
+        toast("Opening Google Sign-In...")
         Thread {
-            val core = BlackBoxCore.get()
-            val launched = try {
-                val intent = Intent().apply {
-                    setClassName("com.google.android.gms", "com.google.android.gms.auth.uiflows.addaccount.AccountIntroActivity")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            BAccountManager.get().addGoogleAccount(userID) {
+                val ok = try {
+                    BlackBoxCore.get().launchApk("com.android.vending", userID)
+                } catch (_: Throwable) { false }
+                if (!ok) {
+                    runOnUiThread { toast("Could not open Google login, try Restart services") }
                 }
-                core.startActivity(intent, userID)
-                true
-            } catch (_: Throwable) {
-                false
-            }
-            if (!launched) {
-                core.launchApk("com.android.vending", userID)
             }
         }.start()
     }
@@ -336,11 +341,18 @@ class GmsManagerActivity : LoadingActivity() {
     }
 
     private fun confirmInstall(userID: Int) {
+        val cached = GmsRepository.hasCachedGms(this)
+        if (cached) {
+            showProgressDialog("Installing Google services from cache...")
+            progressBar?.progress = 100
+            viewModel.installGms(userID)
+            return
+        }
         MaterialDialog(this).show {
             title(R.string.enable_gms)
             message(text = "Download & add official Google Play services (≈400 MB) to Slot $userID?")
             positiveButton(R.string.done) {
-                showProgressDialog("Downloading Google Services Framework... 0%")
+                showProgressDialog("Downloading (1/3) Google Services Framework... 0%")
                 viewModel.installGms(userID)
             }
             negativeButton(R.string.cancel)
