@@ -80,7 +80,8 @@ class GmsManagerActivity : LoadingActivity() {
                     it.contains("FATAL", true) || it.contains("AndroidRuntime", true) ||
                         it.contains("Exception", true) || it.contains("SIGSEGV", true) ||
                         it.contains("SIGABRT", true) || it.contains("microg", true) ||
-                        it.contains("HCallbackProxy", true) || it.contains("BActivityThread", true)
+                        it.contains("HCallbackProxy", true) || it.contains("BActivityThread", true) ||
+                        it.contains("AppInstrumentation", true)
                 }.takeLast(35).joinToString("\n")
             } catch (t: Throwable) {
                 "logcat err: ${t.message}"
@@ -312,8 +313,8 @@ class GmsManagerActivity : LoadingActivity() {
             val bpm = BlackBoxCore.getBPackageManager()
             val bam = BlackBoxCore.getBActivityManager()
             val candidates = mutableListOf(
-                Intent().setClassName("com.google.android.gms", "org.microg.gms.ui.SettingsActivity"),
                 Intent().setClassName("com.google.android.gms", "org.microg.gms.auth.login.LoginActivity"),
+                Intent().setClassName("com.google.android.gms", "org.microg.gms.ui.SettingsActivity"),
                 Intent("android.settings.ADD_ACCOUNT_SETTINGS").setPackage("com.google.android.gms")
             )
             bpm.getLaunchIntentForPackage("com.google.android.gms", userID)?.let { candidates.add(it) }

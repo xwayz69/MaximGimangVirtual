@@ -138,9 +138,20 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
     private static void ensureAppCompatTheme(Activity activity, int currentTheme) {
         try {
             Resources res = activity.getResources();
-            String pkg = activity.getPackageName();
+            String pkg = activity.getApplicationInfo() != null
+                    ? activity.getApplicationInfo().packageName : activity.getPackageName();
+            ClassLoader cl = activity.getClass().getClassLoader();
             int wab = res.getIdentifier("windowActionBar", "attr", pkg);
-            if (wab == 0) return;
+            if (wab == 0 && cl != null) {
+                try {
+                    Class<?> attrCls = cl.loadClass("androidx.appcompat.R$attr");
+                    wab = attrCls.getField("windowActionBar").getInt(null);
+                } catch (Throwable ignored) {}
+            }
+            if (wab == 0) {
+                Log.w(TAG, "ensureAppCompatTheme: wab=0 for " + activity.getClass().getName() + " pkg=" + pkg);
+                return;
+            }
             android.content.res.TypedArray ta = activity.obtainStyledAttributes(new int[]{wab});
             boolean has = ta.hasValue(0);
             ta.recycle();
@@ -148,17 +159,28 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             Log.w(TAG, "ensureAppCompatTheme: missing windowActionBar for " + activity.getClass().getName()
                     + " pkg=" + pkg + " currentTheme=" + currentTheme);
             String[] names = {
-                "Theme.AppCompat.DayNight.NoActionBar",
                 "Theme_AppCompat_DayNight_NoActionBar",
-                "Theme.AppCompat.Light.DarkActionBar",
                 "Theme_AppCompat_Light_DarkActionBar",
-                "Theme.AppCompat.Light",
                 "Theme_AppCompat_Light",
-                "Theme.AppCompat",
-                "Theme_AppCompat",
-                "AppTheme"
+                "Theme_AppCompat"
             };
-            for (String n : names) {
+            if (cl != null) {
+                try {
+                    Class<?> styleCls = cl.loadClass("androidx.appcompat.R$style");
+                    for (String n : names) {
+                        try {
+                            int id = styleCls.getField(n).getInt(null);
+                            if (id != 0) {
+                                activity.setTheme(id);
+                                activity.getTheme().applyStyle(id, true);
+                                Log.w(TAG, "ensureAppCompatTheme: applied R$style." + n + " (" + id + ")");
+                                return;
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+                } catch (Throwable ignored) {}
+            }
+            for (String n : new String[]{"Theme.AppCompat.DayNight.NoActionBar", "Theme.AppCompat.Light.DarkActionBar", "Theme.AppCompat"}) {
                 int id = res.getIdentifier(n, "style", pkg);
                 if (id != 0) {
                     activity.setTheme(id);
