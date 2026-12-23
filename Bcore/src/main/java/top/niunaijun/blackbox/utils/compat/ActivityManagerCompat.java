@@ -75,24 +75,29 @@ public class ActivityManagerCompat {
 
 
     public static void setActivityOrientation(Activity activity, int orientation) {
+        if (activity == null || orientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+            return;
+        }
         try {
             activity.setRequestedOrientation(orientation);
         } catch (Throwable e) {
             e.printStackTrace();
-            
-            Activity parent =  BRActivity.get(activity).mParent();
-            while (true) {
-				Activity tmp = BRActivity.get(parent).mParent();
-				if (tmp != null) {
-					parent = tmp;
-				} else {
-					break;
-				}
-			}
-            IBinder token = BRActivity.get(parent).mToken();
             try {
-				BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).setRequestedOrientation(token, orientation);
-            }catch (Throwable ex){
+                Activity parent = BRActivity.get(activity).mParent();
+                if (parent == null) {
+                    return;
+                }
+                while (true) {
+                    Activity tmp = BRActivity.get(parent).mParent();
+                    if (tmp != null) {
+                        parent = tmp;
+                    } else {
+                        break;
+                    }
+                }
+                IBinder token = BRActivity.get(parent).mToken();
+                BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).setRequestedOrientation(token, orientation);
+            } catch (Throwable ex) {
                 ex.printStackTrace();
             }
         }

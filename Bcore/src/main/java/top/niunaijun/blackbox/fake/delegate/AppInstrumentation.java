@@ -528,6 +528,7 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
     public void callActivityOnCreate(Activity activity, Bundle icicle, PersistableBundle persistentState) {
         checkActivity(activity);
         super.callActivityOnCreate(activity, icicle, persistentState);
+        applyActivityOrientation(activity);
         attachLoginWebViewDiagnostics(activity);
     }
 
@@ -535,7 +536,26 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
     public void callActivityOnCreate(Activity activity, Bundle icicle) {
         checkActivity(activity);
         super.callActivityOnCreate(activity, icicle);
+        applyActivityOrientation(activity);
         attachLoginWebViewDiagnostics(activity);
+    }
+
+    @Override
+    public void callActivityOnResume(Activity activity) {
+        super.callActivityOnResume(activity);
+        applyActivityOrientation(activity);
+    }
+
+    private void applyActivityOrientation(Activity activity) {
+        try {
+            ActivityInfo info = BRActivity.get(activity).mActivityInfo();
+            if (info != null && info.screenOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+                if (activity.getRequestedOrientation() != info.screenOrientation) {
+                    ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private android.webkit.WebView findWebView(android.view.View view) {
