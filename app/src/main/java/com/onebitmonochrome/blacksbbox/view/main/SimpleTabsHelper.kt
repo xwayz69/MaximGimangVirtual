@@ -135,7 +135,7 @@ object SimpleTabsHelper {
             setTypeface(null, Typeface.BOLD)
             background = roundBg("#A7C7E7", 18, act)
             setPadding(dp(act, 12), dp(act, 8), dp(act, 12), dp(act, 8))
-            setOnClickListener { ListActivity.start(act, userId) }
+            setOnClickListener { ListActivity.start(act) }
         }
         topBar.addView(addBtn)
         root.addView(topBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(act, 14) })
@@ -291,8 +291,8 @@ object SimpleTabsHelper {
         root.addView(devRow)
 
         root.addView(sectionLabel(act, "TOOLS"))
-        root.addView(actionRow(act, "Add APK / App", "Install APK atau clone app dari HP") { ListActivity.start(act, userId) })
-        root.addView(actionRow(act, "Device Spoofing", "Ubah model device & ID virtual") { DeviceSpoofingActivity.start(act) })
+        root.addView(actionRow(act, "Add APK / App", "Install APK atau clone app dari HP") { ListActivity.start(act) })
+        root.addView(actionRow(act, "Device Spoofing", "Ubah model device & ID virtual") { DeviceSpoofingActivity.start(act, userId) })
         root.addView(actionRow(act, "Fake Location", "Atur lokasi GPS virtual") { FakeManagerActivity.start(act) })
         root.addView(actionRow(act, "All Settings", "Pengaturan lengkap BlackBox") { SettingActivity.start(act) })
 
