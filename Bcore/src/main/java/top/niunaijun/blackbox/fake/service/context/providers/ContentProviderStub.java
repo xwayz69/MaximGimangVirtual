@@ -98,6 +98,9 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
             
             try {
                 Object result = method.invoke(mBase, args);
+                if (result == null && "query".equals(methodName)) {
+                    android.util.Log.e(TAG, "DIAG3 query returned null: " + java.util.Arrays.toString(args));
+                }
                 if (samsungIsChildCall) {
                     Bundle synthetic = maybeBypassSamsungChildAccountResult(result);
                     if (synthetic != null) {
@@ -112,6 +115,7 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
             } catch (Throwable e) {
                 
                 Throwable cause = e.getCause();
+                android.util.Log.e(TAG, "DIAG3 " + methodName + " failed: " + cause);
                 if (isUidMismatchError(cause)) {
                     Slog.w(TAG, "UID mismatch in ContentProvider call, returning safe default: " + cause.getMessage());
                     return getSafeDefaultValue(methodName, method.getReturnType());

@@ -259,6 +259,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                         args[authIndex] = ProxyManifest.getProxyAuthorities(appConfig.bpid);
                         args[getUserIndex()] = BlackBoxCore.getHostUserId();
                     }
+                    if (((String) auth).contains(".microg.")) {
+                        android.util.Log.e(TAG, "DIAG3 provider " + auth + " myPid=" + BActivityThread.getAppPid()
+                                + " process=" + providerInfo.processName + " binder=" + providerBinder);
+                    }
                     if (providerBinder == null)
                         return null;
 
