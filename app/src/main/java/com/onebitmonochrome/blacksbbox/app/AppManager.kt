@@ -61,23 +61,6 @@ object AppManager {
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not recover an interrupted app-data restore", e)
                 }
-                Thread {
-                    try {
-                        val core = BlackBoxCore.get()
-                        if (core.isSupportGms && !core.isInstallGms(0)) {
-                            val res = core.installGms(0)
-                            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                android.widget.Toast.makeText(
-                                    context.applicationContext,
-                                    if (res.success) "GMS Ready" else "GMS Err: ${res.msg}",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Auto-install GMS failed", e)
-                    }
-                }.start()
             }
             initThirdService(context)
         } catch (e: Exception) {

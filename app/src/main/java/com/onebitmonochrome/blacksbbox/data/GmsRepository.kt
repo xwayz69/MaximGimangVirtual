@@ -7,10 +7,90 @@ import com.onebitmonochrome.blacksbbox.app.AppManager
 import com.onebitmonochrome.blacksbbox.bean.GmsBean
 import com.onebitmonochrome.blacksbbox.bean.GmsInstallBean
 import com.onebitmonochrome.blacksbbox.util.getString
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 
 class GmsRepository {
 
+    companion object {
+        private const val GMS_RELEASE_BASE =
+            "https://github.com/xwayz69/Gmsv1/releases/download/Gmsv1/"
+
+        private val GMS_PACKAGES = listOf(
+            "com.google.android.gsf" to "gsf.apk",
+            "com.google.android.gms" to "gms.apk",
+            "com.android.vending" to "vending.apk"
+        )
+    }
+
+    private fun downloadApk(urlString: String, targetFile: File) {
+        if (targetFile.exists() && targetFile.length() > 1024L) {
+            return
+        }
+        targetFile.parentFile?.mkdirs()
+        val tempFile = File(targetFile.parentFile, "${targetFile.name}.part")
+        if (tempFile.exists()) {
+            tempFile.delete()
+        }
+
+        var currentUrl = urlString
+        var conn: HttpURLConnection? = null
+        try {
+            for (redirect in 0..6) {
+                val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 20_000
+                    readTimeout = 60_000
+                    setRequestProperty("User-Agent", "MaximGimangVirtual/1.0")
+                }
+                val code = c.responseCode
+                if (code in 300..399) {
+                    val location = c.getHeaderField("Location")
+                    c.disconnect()
+                    if (location.isNullOrBlank()) {
+                        throw IllegalStateException("Redirect without Location ($code)")
+                    }
+                    currentUrl = URL(URL(currentUrl), location).toString()
+                    continue
+                }
+                conn = c
+                break
+            }
+
+            val activeConn = conn ?: throw IllegalStateException("Too many redirects")
+            val code = activeConn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code for ${targetFile.name}")
+            }
+
+            activeConn.inputStream.use { input ->
+                FileOutputStream(tempFile).use { output ->
+                    val buf = ByteArray(32 * 1024)
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        output.write(buf, 0, read)
+                    }
+                    output.flush()
+                }
+            }
+
+            if (targetFile.exists()) {
+                targetFile.delete()
+            }
+            if (!tempFile.renameTo(targetFile)) {
+                throw IllegalStateException("Failed to save ${targetFile.name}")
+            }
+        } catch (t: Throwable) {
+            tempFile.delete()
+            throw t
+        } finally {
+            conn?.disconnect()
+        }
+    }
 
     fun getGmsInstalledList(mInstalledLiveData: MutableLiveData<List<GmsBean>>) {
         val userList = arrayListOf<GmsBean>()
@@ -32,18 +112,42 @@ class GmsRepository {
         userID: Int,
         mUpdateInstalledLiveData: MutableLiveData<GmsInstallBean>
     ) {
-        val installResult = BlackBoxCore.get().installGms(userID)
+        val core = BlackBoxCore.get()
+        val cacheDir = File(BlackBoxCore.getContext().filesDir, "gms_cache")
+        var success = true
+        var errorMsg = ""
 
-        val installedNow = BlackBoxCore.get().isInstallGms(userID)
-        val hasTracesNow = BlackBoxCore.get().hasGmsTraces(userID)
-
-        val result = if (installResult.success) {
-            getString(R.string.install_success)
-        } else {
-            getString(R.string.install_fail, installResult.msg)
+        try {
+            for ((pkg, fileName) in GMS_PACKAGES) {
+                if (core.isInstalled(pkg, userID)) {
+                    continue
+                }
+                val apkFile = File(cacheDir, fileName)
+                downloadApk(GMS_RELEASE_BASE + fileName, apkFile)
+                val res = core.installPackageAsUser(apkFile, userID)
+                if (!res.success && !core.isInstalled(pkg, userID)) {
+                    success = false
+                    errorMsg = res.msg ?: "Failed installing $pkg"
+                    break
+                }
+            }
+        } catch (t: Throwable) {
+            success = false
+            errorMsg = t.message ?: t.javaClass.simpleName
         }
 
-        val bean = GmsInstallBean(userID, installResult.success, result, installedNow, hasTracesNow)
+        val installedNow = core.isInstallGms(userID)
+        val hasTracesNow = core.hasGmsTraces(userID)
+        val finalSuccess = success && installedNow
+
+        val result = if (finalSuccess) {
+            getString(R.string.install_success)
+        } else {
+            val msg = if (errorMsg.isNotBlank()) errorMsg else "GMS not installed"
+            getString(R.string.install_fail, msg)
+        }
+
+        val bean = GmsInstallBean(userID, finalSuccess, result, installedNow, hasTracesNow)
         mUpdateInstalledLiveData.postValue(bean)
     }
 
