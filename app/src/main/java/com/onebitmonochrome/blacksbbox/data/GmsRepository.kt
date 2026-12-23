@@ -26,17 +26,26 @@ import javax.net.ssl.SSLSocketFactory
 class GmsRepository {
 
     companion object {
-        private const val GMS_RELEASE_BASE =
-            "https://github.com/xwayz69/Gmsv1/releases/download/Gmsv1/"
-
         private val GMS_PACKAGES = listOf(
-            Triple("com.google.android.gsf", "gsf.apk", "Google Services Framework"),
-            Triple("com.google.android.gms", "gms.apk", "Google Play services"),
-            Triple("com.android.vending", "vending.apk", "Google Play Store")
+            Triple(
+                "com.google.android.gsf",
+                "gsf.apk",
+                "Google Services Framework" to "https://github.com/microg/GsfProxy/releases/download/v0.1.0/GsfProxy.apk"
+            ),
+            Triple(
+                "com.google.android.gms",
+                "gms.apk",
+                "microG Services Core" to "https://github.com/microg/GmsCore/releases/download/v0.3.19.252432/com.google.android.gms-252432038.apk"
+            ),
+            Triple(
+                "com.android.vending",
+                "vending.apk",
+                "microG Companion (Play Store)" to "https://github.com/microg/GmsCore/releases/download/v0.3.19.252432/com.android.vending-85222538.apk"
+            )
         )
 
         fun hasCachedGms(ctx: Context): Boolean {
-            val cacheDir = File(ctx.filesDir, "gms_cache")
+            val cacheDir = File(ctx.filesDir, "microg_cache")
             return GMS_PACKAGES.all { (_, fileName, _) ->
                 val f = File(cacheDir, fileName)
                 f.exists() && f.length() > 1024L
@@ -231,7 +240,7 @@ class GmsRepository {
     ) {
         val core = BlackBoxCore.get()
         val ctx = BlackBoxCore.getContext()
-        val cacheDir = File(ctx.filesDir, "gms_cache")
+        val cacheDir = File(ctx.filesDir, "microg_cache")
         var success = true
         var errorMsg = ""
 
@@ -247,13 +256,14 @@ class GmsRepository {
 
             val totalSteps = GMS_PACKAGES.size
             for ((idx, entry) in GMS_PACKAGES.withIndex()) {
-                val (pkg, fileName, label) = entry
+                val (pkg, fileName, labelAndUrl) = entry
+                val (label, url) = labelAndUrl
                 if (core.isInstalled(pkg, userID)) {
                     continue
                 }
                 val stepLabel = "(${idx + 1}/$totalSteps) $label"
                 val apkFile = File(cacheDir, fileName)
-                downloadApk(GMS_RELEASE_BASE + fileName, apkFile, stepLabel, onProgress)
+                downloadApk(url, apkFile, stepLabel, onProgress)
                 onProgress("Installing $stepLabel...", 100)
                 val res = core.installPackageAsUser(apkFile, userID)
                 if (!res.success && !core.isInstalled(pkg, userID)) {

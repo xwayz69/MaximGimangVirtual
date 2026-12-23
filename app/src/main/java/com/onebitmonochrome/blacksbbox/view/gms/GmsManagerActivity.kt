@@ -269,11 +269,19 @@ class GmsManagerActivity : LoadingActivity() {
         toast("Opening Google Sign-In...")
         Thread {
             BAccountManager.get().addGoogleAccount(userID) {
-                val ok = try {
-                    BlackBoxCore.get().launchApk("com.android.vending", userID)
-                } catch (_: Throwable) { false }
-                if (!ok) {
-                    runOnUiThread { toast("Could not open Google login, try Restart services") }
+                try {
+                    val intent = Intent().apply {
+                        setClassName("com.google.android.gms", "org.microg.gms.auth.login.LoginActivity")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    BlackBoxCore.get().startActivity(intent, userID)
+                } catch (_: Throwable) {
+                    val ok = try {
+                        BlackBoxCore.get().launchApk("com.google.android.gms", userID)
+                    } catch (_: Throwable) { false }
+                    if (!ok) {
+                        runOnUiThread { toast("Could not open microG login, try Clean reinstall") }
+                    }
                 }
             }
         }.start()
@@ -350,7 +358,7 @@ class GmsManagerActivity : LoadingActivity() {
         }
         MaterialDialog(this).show {
             title(R.string.enable_gms)
-            message(text = "Download & add official Google Play services (≈400 MB) to Slot $userID?")
+            message(text = "Download & add microG Google services (≈100 MB) to Slot $userID?")
             positiveButton(R.string.done) {
                 showProgressDialog("Downloading (1/3) Google Services Framework... 0%")
                 viewModel.installGms(userID)
