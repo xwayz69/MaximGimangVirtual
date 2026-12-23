@@ -99,6 +99,7 @@ class MainActivity : LoadingActivity() {
             initViewPager(restoredUserId)
             initFreezeFab()
             initToolbarSubTitle()
+            initBottomNav()
 
             
             checkStoragePermission()
@@ -116,6 +117,67 @@ class MainActivity : LoadingActivity() {
             
             showErrorDialog("Failed to initialize app: ${e.message}")
         }
+    }
+
+    private fun updateBottomNavTabs() {
+        val menu = viewBinding.bottomNav.menu
+        val activated = SimpleTabsHelper.isSpaceActivated(this)
+        val devMode = SimpleTabsHelper.isDevMode(this)
+        menu.findItem(R.id.nav_installed)?.isVisible = activated
+        menu.findItem(R.id.nav_developer)?.isVisible = activated && devMode
+        if (!activated && viewBinding.bottomNav.selectedItemId == R.id.nav_installed) {
+            viewBinding.bottomNav.selectedItemId = R.id.nav_games
+        }
+        if (!(activated && devMode) && viewBinding.bottomNav.selectedItemId == R.id.nav_developer) {
+            viewBinding.bottomNav.selectedItemId = R.id.nav_more
+        }
+    }
+
+    private fun initBottomNav() {
+        updateBottomNavTabs()
+        viewBinding.bottomNav.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_installed -> {
+                    viewBinding.toolbarLayout.root.visibility = android.view.View.VISIBLE
+                    viewBinding.contentCard.visibility = android.view.View.VISIBLE
+                    viewBinding.freezeFab.visibility = android.view.View.VISIBLE
+                    viewBinding.tabContainer.visibility = android.view.View.GONE
+                    true
+                }
+                R.id.nav_games -> {
+                    viewBinding.toolbarLayout.root.visibility = android.view.View.GONE
+                    viewBinding.contentCard.visibility = android.view.View.GONE
+                    viewBinding.freezeFab.visibility = android.view.View.GONE
+                    viewBinding.tabContainer.visibility = android.view.View.VISIBLE
+                    viewBinding.tabContainer.removeAllViews()
+                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildGamesTab(this, currentUser))
+                    true
+                }
+                R.id.nav_developer -> {
+                    viewBinding.toolbarLayout.root.visibility = android.view.View.GONE
+                    viewBinding.contentCard.visibility = android.view.View.GONE
+                    viewBinding.freezeFab.visibility = android.view.View.GONE
+                    viewBinding.tabContainer.visibility = android.view.View.VISIBLE
+                    viewBinding.tabContainer.removeAllViews()
+                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildDeveloperTab(this, currentUser))
+                    true
+                }
+                R.id.nav_more -> {
+                    viewBinding.toolbarLayout.root.visibility = android.view.View.GONE
+                    viewBinding.contentCard.visibility = android.view.View.GONE
+                    viewBinding.freezeFab.visibility = android.view.View.GONE
+                    viewBinding.tabContainer.visibility = android.view.View.VISIBLE
+                    viewBinding.tabContainer.removeAllViews()
+                    viewBinding.tabContainer.addView(SimpleTabsHelper.buildMoreTab(this, currentUser) {
+                        updateBottomNavTabs()
+                    })
+                    true
+                }
+                else -> false
+            }
+        }
+        viewBinding.bottomNav.selectedItemId =
+            if (SimpleTabsHelper.isSpaceActivated(this)) R.id.nav_installed else R.id.nav_games
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -70,7 +70,7 @@ class App : Application() {
 
             try {
                 val sp = PreferenceManager.getDefaultSharedPreferences(this)
-                val darkMode = sp.getBoolean("dark_mode", false)
+                val darkMode = sp.getBoolean("dark_mode", true)
                 AppCompatDelegate.setDefaultNightMode(
                         if (darkMode) AppCompatDelegate.MODE_NIGHT_YES
                         else AppCompatDelegate.MODE_NIGHT_NO
