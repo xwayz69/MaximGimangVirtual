@@ -89,7 +89,7 @@ public class BAccountManager extends BlackManager<IBAccountManagerService> {
         return null;
     }
 
-    public void addGoogleAccount(final int userId, final Runnable onFallback) {
+    public void addGoogleAccount(final int userId, final java.util.function.Consumer<String> onErrorMsg) {
         try {
             getService().addAccountAsUser(new IAccountManagerResponse.Stub() {
                 @Override
@@ -98,21 +98,24 @@ public class BAccountManager extends BlackManager<IBAccountManagerService> {
                         android.content.Intent intent = value.getParcelable(android.accounts.AccountManager.KEY_INTENT);
                         if (intent != null) {
                             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                            top.niunaijun.blackbox.BlackBoxCore.get().startActivity(intent, userId);
+                            int code = top.niunaijun.blackbox.BlackBoxCore.getBActivityManager()
+                                    .startActivityWithResult(intent, userId);
+                            if (code == 0) return;
+                            if (onErrorMsg != null) onErrorMsg.accept("startActivity code=" + code);
                             return;
                         }
                     }
-                    if (onFallback != null) onFallback.run();
+                    if (onErrorMsg != null) onErrorMsg.accept("no KEY_INTENT in bundle: " + value);
                 }
 
                 @Override
                 public void onError(int errorCode, String errorMessage) {
-                    if (onFallback != null) onFallback.run();
+                    if (onErrorMsg != null) onErrorMsg.accept("auth err " + errorCode + ": " + errorMessage);
                 }
             }, "com.google", null, null, true, null, userId);
         } catch (Throwable e) {
             e.printStackTrace();
-            if (onFallback != null) onFallback.run();
+            if (onErrorMsg != null) onErrorMsg.accept("ex: " + e.getMessage());
         }
     }
 

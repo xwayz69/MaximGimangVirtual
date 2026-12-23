@@ -268,7 +268,8 @@ class GmsManagerActivity : LoadingActivity() {
     private fun openAddGoogleAccount(userID: Int) {
         toast("Opening Google Sign-In...")
         Thread {
-            BAccountManager.get().addGoogleAccount(userID) {
+            BAccountManager.get().addGoogleAccount(userID) { err ->
+                runOnUiThread { toast("Auth: $err") }
                 val bpm = BlackBoxCore.getBPackageManager()
                 val bam = BlackBoxCore.getBActivityManager()
                 val candidates = mutableListOf(
@@ -279,23 +280,13 @@ class GmsManagerActivity : LoadingActivity() {
                 bpm.getLaunchIntentForPackage("com.google.android.gms", userID)?.let { candidates.add(it) }
                 bpm.getLaunchIntentForPackage("com.android.vending", userID)?.let { candidates.add(it) }
 
-                var launched = false
-                var lastCode = -1
                 for (intent in candidates) {
                     val ri = try { bpm.resolveActivity(intent, 0, null, userID) } catch (_: Throwable) { null }
                     if (ri?.activityInfo != null) {
                         intent.setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        lastCode = try { bam.startActivityWithResult(intent, userID) } catch (_: Throwable) { -2 }
-                        if (lastCode == 0) {
-                            launched = true
-                            break
-                        }
-                    }
-                }
-                if (!launched) {
-                    runOnUiThread {
-                        toast("Could not open Google login (code=$lastCode). Try Clean reinstall.")
+                        val code = try { bam.startActivityWithResult(intent, userID) } catch (_: Throwable) { -2 }
+                        if (code == 0) break
                     }
                 }
             }
