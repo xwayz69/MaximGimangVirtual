@@ -62,6 +62,16 @@ public class NativeCore {
                 return origCallingUid;
 
             if (origCallingUid == BlackBoxCore.getHostUid()) {
+                // Android 12+ compares AttributionSource.uid (the real host uid) with
+                // Binder.getCallingUid() while unparcelling a provider call. Giving that
+                // check a virtual uid makes every call between guest processes fail.
+                for (StackTraceElement element : new Throwable().getStackTrace()) {
+                    if ("android.content.AttributionSource".equals(element.getClassName())
+                            && element.getMethodName().endsWith("CallingUid")) {
+                        return origCallingUid;
+                    }
+                }
+
                 
                 String appPackageName = BlackBoxCore.getAppPackageName();
                 if (appPackageName != null && appPackageName.equals("com.google.android.gms")){
