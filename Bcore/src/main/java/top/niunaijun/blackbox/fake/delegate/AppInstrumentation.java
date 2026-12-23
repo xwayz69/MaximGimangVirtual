@@ -131,7 +131,45 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             activity.setTheme(themeRes);
             activity.getTheme().applyStyle(themeRes, true);
         }
+        ensureAppCompatTheme(activity, themeRes);
         ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
+    }
+
+    private static void ensureAppCompatTheme(Activity activity, int currentTheme) {
+        try {
+            Resources res = activity.getResources();
+            String pkg = activity.getPackageName();
+            int wab = res.getIdentifier("windowActionBar", "attr", pkg);
+            if (wab == 0) return;
+            android.content.res.TypedArray ta = activity.obtainStyledAttributes(new int[]{wab});
+            boolean has = ta.hasValue(0);
+            ta.recycle();
+            if (has) return;
+            Log.w(TAG, "ensureAppCompatTheme: missing windowActionBar for " + activity.getClass().getName()
+                    + " pkg=" + pkg + " currentTheme=" + currentTheme);
+            String[] names = {
+                "Theme.AppCompat.DayNight.NoActionBar",
+                "Theme_AppCompat_DayNight_NoActionBar",
+                "Theme.AppCompat.Light.DarkActionBar",
+                "Theme_AppCompat_Light_DarkActionBar",
+                "Theme.AppCompat.Light",
+                "Theme_AppCompat_Light",
+                "Theme.AppCompat",
+                "Theme_AppCompat",
+                "AppTheme"
+            };
+            for (String n : names) {
+                int id = res.getIdentifier(n, "style", pkg);
+                if (id != 0) {
+                    activity.setTheme(id);
+                    activity.getTheme().applyStyle(id, true);
+                    Log.w(TAG, "ensureAppCompatTheme: applied " + n + " (" + id + ")");
+                    return;
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "ensureAppCompatTheme failed", t);
+        }
     }
 
     private void logActivityDataPath(Activity activity) {
