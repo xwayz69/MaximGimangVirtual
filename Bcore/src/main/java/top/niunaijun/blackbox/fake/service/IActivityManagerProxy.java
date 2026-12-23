@@ -183,9 +183,19 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     return content;
                 }
 
+                // Google authorities that belong to an app inside the virtual space (microG)
+                // must be served by that guest app, not looked up on the phone.
+                String authority = (String) auth;
+                boolean guestGoogleProvider = BActivityThread.getAppPid() != -1
+                        && (authority.contains("com.google.android.gms")
+                        || authority.contains("com.google.android.gsf")
+                        || authority.contains("com.android.vending"))
+                        && BlackBoxCore.getBPackageManager().resolveContentProvider(
+                                authority, GET_META_DATA, BActivityThread.getUserId()) != null;
+
                 ProviderInfo openHostProviderInfo = BlackBoxCore.getPackageManager()
                         .resolveContentProvider((String) auth, GET_META_DATA);
-                if (openHostProviderInfo != null
+                if (!guestGoogleProvider && openHostProviderInfo != null
                         && AppSystemEnv.isOpenPackage(openHostProviderInfo.packageName)) {
                     // Default Samsung Health behavior should not use the phone's Samsung Account
                     // app/provider. Allow it only when the per-app fallback toggle is enabled.
@@ -211,7 +221,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     return content;
                 }
 
-                if (auth.equals("settings")
+                if (!guestGoogleProvider && (auth.equals("settings")
                         || auth.equals("media")
                         || auth.equals("telephony")
                         || ((String) auth).contains("com.google.android.gms")
@@ -219,7 +229,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                         || ((String) auth).contains("com.google.android.gsf")
                         || auth.equals("com.google.android.gms.chimera")
                         || auth.equals("com.huawei.android.launcher.settings")
-                        || auth.equals("com.hihonor.android.launcher.settings")) {
+                        || auth.equals("com.hihonor.android.launcher.settings"))) {
                     content = method.invoke(who, args);
                     ContentProviderDelegate.update(content, (String) auth);
                     return content;
