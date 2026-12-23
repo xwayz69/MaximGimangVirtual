@@ -140,6 +140,18 @@ public class IOCore {
 
                 blackRule.add("/sdcard/Pictures");
                 blackRule.add(String.format("/storage/emulated/%d/Pictures", systemUserId));
+
+                // Allow reading existing host OBB files when virtual OBB dir is empty
+                File virtualObbDir = BEnvironment.getExternalObbDir(BlackBoxCore.getUserId(), packageName);
+                File[] virtualObbs = virtualObbDir.listFiles();
+                if (virtualObbs == null || virtualObbs.length == 0) {
+                    File hostObbDir = new File(String.format("/storage/emulated/%d/Android/obb/%s", systemUserId, packageName));
+                    File[] hostObbs = hostObbDir.listFiles();
+                    if (hostObbs != null && hostObbs.length > 0) {
+                        blackRule.add(String.format("/sdcard/Android/obb/%s", packageName));
+                        blackRule.add(hostObbDir.getAbsolutePath());
+                    }
+                }
             }
             if (BlackBoxCore.get().isHideRoot()) {
                 hideRoot(rule);

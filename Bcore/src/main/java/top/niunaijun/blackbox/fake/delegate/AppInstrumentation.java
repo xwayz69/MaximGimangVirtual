@@ -131,7 +131,6 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             applyThemePublic(activity, themeRes);
         }
         ensureAppCompatTheme(activity, themeRes);
-        ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
     }
 
     private static void applyThemePublic(Activity activity, int themeRes) {
@@ -550,9 +549,10 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
         try {
             ActivityInfo info = BRActivity.get(activity).mActivityInfo();
             if (info != null && info.screenOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
-                if (activity.getRequestedOrientation() != info.screenOrientation) {
-                    ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
-                }
+                Log.d(TAG, "applyActivityOrientation: " + activity.getClass().getName()
+                        + " screenOrientation=" + info.screenOrientation
+                        + " current=" + activity.getRequestedOrientation());
+                ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
             }
         } catch (Throwable ignored) {
         }
