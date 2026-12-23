@@ -191,6 +191,8 @@ class MainActivity : LoadingActivity() {
     }
 
     private fun initBottomNav() {
+        SimpleTabsHelper.styleBottomNav(this)
+        viewBinding.tabContainer.setBackgroundColor(android.graphics.Color.parseColor(SimpleTabsHelper.C_BG))
         updateBottomNavTabs()
         viewBinding.bottomNav.setOnItemSelectedListener { item ->
             viewBinding.toolbarLayout.root.visibility = android.view.View.GONE

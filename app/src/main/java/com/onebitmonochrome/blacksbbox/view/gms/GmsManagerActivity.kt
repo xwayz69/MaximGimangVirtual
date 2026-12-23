@@ -2,142 +2,269 @@ package com.onebitmonochrome.blacksbbox.view.gms
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.widget.Switch
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.lifecycle.ViewModelProvider
-import androidx.recyclerview.widget.LinearLayoutManager
-import cbfg.rvadapter.RVAdapter
 import com.afollestad.materialdialogs.MaterialDialog
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.bean.GmsBean
-import com.onebitmonochrome.blacksbbox.databinding.ActivityGmsBinding
 import com.onebitmonochrome.blacksbbox.util.InjectionUtil
-import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.LoadingActivity
+import top.niunaijun.blackbox.BlackBoxCore
 
 
+/** Aadil-style "Manage Google Services" screen (built programmatically). */
 class GmsManagerActivity : LoadingActivity() {
 
     private lateinit var viewModel: GmsViewModel
+    private lateinit var listLayout: LinearLayout
+    private var items: List<GmsBean> = emptyList()
 
-    private lateinit var mAdapter: RVAdapter<GmsBean>
+    private val BG = "#0B0F19"
+    private val SURFACE = "#141A29"
+    private val ACCENT = "#A8C7FA"
+    private val ON_ACCENT = "#0A2350"
+    private val TEXT2 = "#AEB4C2"
+    private val DEV_SLOT_ID = 1
 
-    private val viewBinding: ActivityGmsBinding by inflate()
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun c(h: String) = Color.parseColor(h)
+    private fun round(fill: String, r: Int, stroke: String? = null) = GradientDrawable().apply {
+        setColor(c(fill)); cornerRadius = dp(r).toFloat()
+        if (stroke != null) setStroke(dp(1), c(stroke))
+    }
+    private fun tv(s: String, sp: Float, color: String = "#FFFFFF", bold: Boolean = false) = TextView(this).apply {
+        text = s; textSize = sp; setTextColor(c(color))
+        typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.DEFAULT
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(viewBinding.root)
-        initToolbar(viewBinding.toolbarLayout.toolbar, R.string.gms_manager, true)
+        window.statusBarColor = c(BG)
+        window.navigationBarColor = c(BG)
+        setContentView(buildUi())
         initViewModel()
+    }
 
-        initRecyclerView()
+    private fun buildUi(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(c(BG))
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(14), dp(16), dp(10))
+        }
+        bar.addView(tv("←", 24f).apply {
+            setPadding(dp(12), 0, dp(16), 0)
+            setOnClickListener { finish() }
+        })
+        bar.addView(tv("Manage Google Services", 20f, bold = true))
+        root.addView(bar)
+
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(4), dp(14), dp(24))
+        }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        content.addView(tv(
+            "Each slot is a separate space with its own Google account. Add Google services to a slot, then sign in with your Google account. Games use the slot marked 'Used by Mods'. Developer slots are only used in Developer mode.",
+            13f, TEXT2
+        ).apply {
+            background = round(SURFACE, 14)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(listLayout)
+
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        bottom.addView(filledBtn("New account slot") { newSlot() },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+        bottom.addView(outlineBtn("Refresh") { refresh() },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+        content.addView(bottom, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        return root
+    }
+
+    private fun filledBtn(label: String, onClick: () -> Unit) = tv(label, 14f, ON_ACCENT).apply {
+        gravity = Gravity.CENTER
+        background = round(ACCENT, 14)
+        setPadding(0, dp(12), 0, dp(12))
+        setOnClickListener { onClick() }
+    }
+
+    private fun outlineBtn(label: String, onClick: () -> Unit) = tv(label, 14f).apply {
+        gravity = Gravity.CENTER
+        background = round(BG, 14, "#4A5163")
+        setPadding(0, dp(12), 0, dp(12))
+        setOnClickListener { onClick() }
+    }
+
+    private fun sectionLabel(s: String) = tv(s, 12f, TEXT2, bold = true).apply {
+        letterSpacing = 0.05f
+        setPadding(dp(4), dp(14), 0, dp(8))
+    }
+
+    private fun badge(s: String, bg: String, fg: String) = tv(s, 10f, fg, bold = true).apply {
+        letterSpacing = 0.05f
+        background = round(bg, 12)
+        setPadding(dp(10), dp(3), dp(10), dp(3))
+    }
+
+    private fun slotCard(bean: GmsBean): View {
+        val isDev = bean.userID == DEV_SLOT_ID
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = round(SURFACE, 16)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(tv(if (isDev) "</>" else "▯", 15f, ACCENT).apply {
+            gravity = Gravity.CENTER
+            background = round("#16336B", 10)
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(12) })
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val name = when (bean.userID) {
+            0 -> "Default"
+            DEV_SLOT_ID -> "Developer 1"
+            else -> bean.userName.ifBlank { "Slot ${bean.userID}" }
+        }
+        info.addView(tv(name, 16f, bold = true))
+        info.addView(tv("Slot ${bean.userID}", 12f, TEXT2))
+        head.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        when {
+            bean.userID == 0 -> head.addView(badge("USED BY MODS", "#1E5B2E", "#B6F2C2"))
+            isDev -> head.addView(badge("DEVELOPER MODE", "#1E5B2E", "#B6F2C2"))
+        }
+        card.addView(head)
+
+        card.addView(tv(
+            if (bean.isInstalledGms) "Google services are added to this slot"
+            else "Google services are not added to this slot yet",
+            13f, TEXT2
+        ).apply { setPadding(0, dp(10), 0, dp(10)) })
+
+        card.addView(filledBtn(if (bean.isInstalledGms) "Remove Google services" else "Add Google services") {
+            if (bean.isInstalledGms) confirmUninstall(bean.userID) else confirmInstall(bean.userID)
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        card.addView(outlineBtn("Restart services") { restartServices(bean.userID) }, LinearLayout.LayoutParams(-1, -2))
+
+        val wrap = FrameLayout(this)
+        wrap.addView(card, FrameLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        return wrap
+    }
+
+    private fun render() {
+        listLayout.removeAllViews()
+        val normal = items.filter { it.userID != DEV_SLOT_ID }
+        val dev = items.filter { it.userID == DEV_SLOT_ID }
+        listLayout.addView(sectionLabel("NORMAL SLOTS"))
+        normal.forEach { listLayout.addView(slotCard(it)) }
+        if (dev.isNotEmpty()) {
+            listLayout.addView(sectionLabel("DEVELOPER SLOTS"))
+            dev.forEach { listLayout.addView(slotCard(it)) }
+        }
     }
 
     private fun initViewModel() {
         viewModel = ViewModelProvider(this, InjectionUtil.getGmsFactory())[GmsViewModel::class.java]
         showLoading()
-
         viewModel.mInstalledLiveData.observe(this) {
             hideLoading()
-            mAdapter.setItems(it)
+            items = it.sortedBy { b -> b.userID }
+            render()
         }
-
         viewModel.mUpdateInstalledLiveData.observe(this) { result ->
-            if (result == null) {
-                return@observe
-            }
-
-            val items = mAdapter.getItems()
-            for (index in items.indices) {
-                val bean = items[index]
-                if (bean.userID == result.userID) {
-                    if (result.success) {
-                        bean.isInstalledGms = result.isInstalledGms
-                        bean.hasGmsTraces = result.hasGmsTraces
-                    }
-                    mAdapter.replaceAt( index,bean)
-                    break
-                }
-            }
-
+            if (result == null) return@observe
             hideLoading()
-
-            if (result.success) {
-                toast(result.msg)
-            } else {
-                MaterialDialog(this).show {
-                    title(R.string.gms_manager)
-                    message(text = result.msg)
-                    positiveButton(R.string.done)
-                }
+            items.firstOrNull { it.userID == result.userID }?.let {
+                it.isInstalledGms = result.isInstalledGms
+                it.hasGmsTraces = result.hasGmsTraces
+            }
+            render()
+            if (result.success) toast(result.msg)
+            else MaterialDialog(this).show {
+                title(R.string.gms_manager)
+                message(text = result.msg)
+                positiveButton(R.string.done)
             }
         }
-
-        viewModel.getInstalledUser()
+        refresh()
     }
 
-    private fun initRecyclerView() {
-        mAdapter = RVAdapter<GmsBean>(this, GmsAdapter { bean ->
-            wipeGms(bean.userID)
-        }).bind(viewBinding.recyclerView)
-            .setItemClickListener { view, item, _ ->
-                val checkbox = view.findViewById<Switch>(R.id.checkbox)
-                if (item.isInstalledGms) {
-                    uninstallGms(item.userID, checkbox)
-                } else {
-                    installGms(item.userID, checkbox)
-                }
+    private fun refresh() {
+        Thread {
+            try {
+                val core = BlackBoxCore.get()
+                if (core.users.none { it.id == 0 }) core.createUser(0)
+                if (core.users.none { it.id == DEV_SLOT_ID }) core.createUser(DEV_SLOT_ID)
+            } catch (_: Exception) {}
+            runOnUiThread { viewModel.getInstalledUser() }
+        }.start()
+    }
+
+    private fun newSlot() {
+        Thread {
+            try {
+                val core = BlackBoxCore.get()
+                val next = (core.users.maxOfOrNull { it.id } ?: 0) + 1
+                core.createUser(next)
+            } catch (_: Exception) {}
+            runOnUiThread { refresh() }
+        }.start()
+    }
+
+    private fun restartServices(userID: Int) {
+        Thread {
+            val core = BlackBoxCore.get()
+            listOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending").forEach {
+                try { core.stopPackage(it, userID) } catch (_: Exception) {}
             }
-        viewBinding.recyclerView.layoutManager = LinearLayoutManager(this)
-
+            runOnUiThread { toast("Google services restarted") }
+        }.start()
     }
 
-    private fun installGms(userID: Int, checkbox: Switch){
+    private fun confirmInstall(userID: Int) {
         MaterialDialog(this).show {
             title(R.string.enable_gms)
-            message(text = getString(R.string.enable_gms_hint) + "\n\n" + getString(R.string.enable_gms_warning))
-            positiveButton(R.string.done){
-                showLoading()
-                viewModel.installGms(userID)
-            }
-            negativeButton(R.string.cancel){
-                checkbox.isChecked = !checkbox.isChecked
-            }
-        }
-    }
-
-    private fun uninstallGms(userID: Int, checkbox: Switch){
-        MaterialDialog(this).show {
-            title(R.string.disable_gms)
-            message(R.string.disable_gms_hint)
-            positiveButton(R.string.done){
-                showLoading()
-                viewModel.uninstallGms(userID)
-            }
-            negativeButton(R.string.cancel){
-                checkbox.isChecked = !checkbox.isChecked
-            }
-        }
-    }
-
-    private fun wipeGms(userID: Int) {
-        MaterialDialog(this).show {
-            title(R.string.wipe_gms)
-            message(R.string.wipe_gms_hint)
+            message(text = "Download & add official Google Play services (≈400 MB) to Slot $userID?")
             positiveButton(R.string.done) {
                 showLoading()
-                viewModel.wipeGms(userID)
+                viewModel.installGms(userID)
             }
             negativeButton(R.string.cancel)
         }
     }
 
+    private fun confirmUninstall(userID: Int) {
+        MaterialDialog(this).show {
+            title(R.string.disable_gms)
+            message(R.string.disable_gms_hint)
+            positiveButton(R.string.done) {
+                showLoading()
+                viewModel.uninstallGms(userID)
+            }
+            negativeButton(R.string.cancel)
+        }
+    }
 
-    companion object{
-        fun start(context: Context){
-            val intent = Intent(context,GmsManagerActivity::class.java)
-            context.startActivity(intent)
+    companion object {
+        fun start(context: Context) {
+            context.startActivity(Intent(context, GmsManagerActivity::class.java))
         }
     }
 }
