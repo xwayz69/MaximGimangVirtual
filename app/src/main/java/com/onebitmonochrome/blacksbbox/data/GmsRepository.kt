@@ -1,5 +1,8 @@
 package com.onebitmonochrome.blacksbbox.data
 
+import android.content.Context
+import android.net.wifi.WifiManager
+import android.os.PowerManager
 import androidx.lifecycle.MutableLiveData
 import org.json.JSONObject
 import top.niunaijun.blackbox.BlackBoxCore
@@ -80,7 +83,7 @@ class GmsRepository {
         }
     }
 
-    private fun openWithRedirects(urlString: String): HttpURLConnection {
+    private fun openWithRedirects(urlString: String, rangeStart: Long = 0L): HttpURLConnection {
         var currentUrl = urlString
         for (redirect in 0..6) {
             val url = URL(currentUrl)
@@ -92,6 +95,9 @@ class GmsRepository {
                     connectTimeout = 20_000
                     readTimeout = 60_000
                     setRequestProperty("User-Agent", "MaximGimangVirtual/1.0")
+                    if (rangeStart > 0L) {
+                        setRequestProperty("Range", "bytes=$rangeStart-")
+                    }
                     if (this is HttpsURLConnection && useDohIp != null) {
                         sslSocketFactory = dohSocketFactory(host, useDohIp!!)
                     }
@@ -124,44 +130,52 @@ class GmsRepository {
     private fun downloadApk(
         urlString: String,
         targetFile: File,
-        label: String,
+        stepLabel: String,
         onProgress: (String, Int) -> Unit
     ) {
         if (targetFile.exists() && targetFile.length() > 1024L) {
-            onProgress("Downloading $label... 100%", 100)
+            onProgress("Downloading $stepLabel... 100%", 100)
             return
         }
         targetFile.parentFile?.mkdirs()
         val tempFile = File(targetFile.parentFile, "${targetFile.name}.part")
         var lastError: Throwable? = null
 
-        for (retry in 1..3) {
-            if (tempFile.exists()) tempFile.delete()
+        for (retry in 1..5) {
             var conn: HttpURLConnection? = null
             try {
-                onProgress("Downloading $label... 0%", 0)
-                conn = openWithRedirects(urlString)
+                val existing = if (tempFile.exists()) tempFile.length() else 0L
+                conn = openWithRedirects(urlString, existing)
                 val code = conn.responseCode
+                if (code == 416) {
+                    conn.disconnect()
+                    tempFile.delete()
+                    continue
+                }
                 if (code !in 200..299) {
                     throw IllegalStateException("HTTP $code for ${targetFile.name}")
                 }
-                val total = conn.contentLengthLong
-                var downloaded = 0L
-                var lastPct = -1
+                val isResume = (code == 206 && existing > 0L)
+                val startBytes = if (isResume) existing else 0L
+                val remaining = conn.contentLengthLong
+                val total = if (remaining > 0L) startBytes + remaining else -1L
+                var downloaded = startBytes
+                var lastPct = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else 0
+                onProgress("Downloading $stepLabel... $lastPct%", lastPct)
 
                 conn.inputStream.use { input ->
-                    FileOutputStream(tempFile).use { output ->
+                    FileOutputStream(tempFile, isResume).use { output ->
                         val buf = ByteArray(32 * 1024)
                         while (true) {
                             val read = input.read(buf)
                             if (read <= 0) break
                             output.write(buf, 0, read)
                             downloaded += read
-                            if (total > 0) {
+                            if (total > 0L) {
                                 val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
                                 if (pct != lastPct) {
                                     lastPct = pct
-                                    onProgress("Downloading $label... $pct%", pct)
+                                    onProgress("Downloading $stepLabel... $pct%", pct)
                                 }
                             }
                         }
@@ -176,9 +190,8 @@ class GmsRepository {
                 return
             } catch (t: Throwable) {
                 lastError = t
-                tempFile.delete()
-                if (retry < 3) {
-                    try { Thread.sleep(1000L * retry) } catch (_: InterruptedException) {}
+                if (retry < 5) {
+                    try { Thread.sleep(1200L * retry) } catch (_: InterruptedException) {}
                 }
             } finally {
                 conn?.disconnect()
@@ -209,18 +222,31 @@ class GmsRepository {
         onProgress: (String, Int) -> Unit = { _, _ -> }
     ) {
         val core = BlackBoxCore.get()
-        val cacheDir = File(BlackBoxCore.getContext().filesDir, "gms_cache")
+        val ctx = BlackBoxCore.getContext()
+        val cacheDir = File(ctx.filesDir, "gms_cache")
         var success = true
         var errorMsg = ""
 
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MaximVirtual:GmsInstall")
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        @Suppress("DEPRECATION")
+        val wifiLock = wm?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "MaximVirtual:GmsWifi")
+
         try {
-            for ((pkg, fileName, label) in GMS_PACKAGES) {
+            wakeLock?.acquire(30 * 60 * 1000L)
+            wifiLock?.acquire()
+
+            val totalSteps = GMS_PACKAGES.size
+            for ((idx, entry) in GMS_PACKAGES.withIndex()) {
+                val (pkg, fileName, label) = entry
                 if (core.isInstalled(pkg, userID)) {
                     continue
                 }
+                val stepLabel = "(${idx + 1}/$totalSteps) $label"
                 val apkFile = File(cacheDir, fileName)
-                downloadApk(GMS_RELEASE_BASE + fileName, apkFile, label, onProgress)
-                onProgress("Installing $label...", 100)
+                downloadApk(GMS_RELEASE_BASE + fileName, apkFile, stepLabel, onProgress)
+                onProgress("Installing $stepLabel...", 100)
                 val res = core.installPackageAsUser(apkFile, userID)
                 if (!res.success && !core.isInstalled(pkg, userID)) {
                     success = false
@@ -231,6 +257,9 @@ class GmsRepository {
         } catch (t: Throwable) {
             success = false
             errorMsg = t.message ?: t.javaClass.simpleName
+        } finally {
+            try { if (wifiLock?.isHeld == true) wifiLock.release() } catch (_: Throwable) {}
+            try { if (wakeLock?.isHeld == true) wakeLock.release() } catch (_: Throwable) {}
         }
 
         val installedNow = core.isInstallGms(userID)

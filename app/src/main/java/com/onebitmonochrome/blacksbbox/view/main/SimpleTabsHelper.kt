@@ -38,6 +38,7 @@ object SimpleTabsHelper {
     const val PREF_SPACE_ACTIVE = "space_activated"
     const val PREF_USER_EMAIL = "user_email"
     const val PREF_SKIP_LOGIN = "skip_login_prompt"
+    const val PREF_DEVICE_HWID = "device_hwid"
     const val DEV_SLOT_ID = 1
 
     // Palette (sampled from Aadil Virtual)
@@ -168,6 +169,34 @@ object SimpleTabsHelper {
             .remove(PREF_USER_EMAIL)
             .putBoolean(PREF_SPACE_ACTIVE, false)
             .apply()
+    }
+
+    fun getDeviceHwid(act: MainActivity): String {
+        val sp = PreferenceManager.getDefaultSharedPreferences(act)
+        val cached = sp.getString(PREF_DEVICE_HWID, null)
+        if (!cached.isNullOrBlank()) return cached
+        val androidId = try {
+            android.provider.Settings.Secure.getString(
+                act.contentResolver,
+                android.provider.Settings.Secure.ANDROID_ID
+            ) ?: ""
+        } catch (_: Throwable) { "" }
+        val seed = listOf(
+            androidId,
+            android.os.Build.BOARD,
+            android.os.Build.BRAND,
+            android.os.Build.DEVICE,
+            android.os.Build.HARDWARE,
+            android.os.Build.MANUFACTURER,
+            android.os.Build.MODEL
+        ).joinToString("|").ifBlank { java.util.UUID.randomUUID().toString() }
+        val hex = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(seed.toByteArray())
+            .joinToString("") { "%02X".format(it) }
+            .take(16)
+        val hwid = "MG-${hex.substring(0, 4)}-${hex.substring(4, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}"
+        sp.edit().putString(PREF_DEVICE_HWID, hwid).apply()
+        return hwid
     }
 
     private fun displayName(email: String): String {
@@ -631,6 +660,16 @@ object SimpleTabsHelper {
         }
         head.addView(hInfo, LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(head)
+        val hwid = getDeviceHwid(act)
+        val hwidTv = tv(act, "HWID: $hwid  (Tap to copy)", 11f, "#9FB3D1").apply {
+            setPadding(0, dp(act, 10), 0, 0)
+            setOnClickListener {
+                val cm = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("HWID", hwid))
+                toast("HWID copied: $hwid")
+            }
+        }
+        card.addView(hwidTv)
         card.addView(pillButton(act, if (signedIn) "Upgrade to VIP" else "Sign in with Google", 24) {
             if (signedIn) toast("VIP coming soon") else onSignInClick()
         }.apply {
