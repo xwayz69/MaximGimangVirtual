@@ -66,26 +66,37 @@ class GmsManagerActivity : LoadingActivity() {
         super.onResume()
         val crashFile = java.io.File(BlackBoxCore.getContext().filesDir, "last_guest_crash.txt")
         val traceFile = java.io.File(BlackBoxCore.getContext().filesDir, "guest_trace.txt")
-        val msg = when {
-            crashFile.exists() -> {
-                val t = crashFile.readText().take(1500)
-                crashFile.delete()
-                t
+        val hasActivity = crashFile.exists() || traceFile.exists()
+        if (!hasActivity) return
+        if (crashFile.exists()) crashFile.delete()
+        if (traceFile.exists()) traceFile.delete()
+
+        Thread {
+            val log = try {
+                val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "brief", "-t", "300"))
+                val lines = p.inputStream.bufferedReader().readLines()
+                p.destroy()
+                lines.filter {
+                    it.contains("FATAL", true) || it.contains("AndroidRuntime", true) ||
+                        it.contains("Exception", true) || it.contains("SIGSEGV", true) ||
+                        it.contains("SIGABRT", true) || it.contains("microg", true) ||
+                        it.contains("HCallbackProxy", true) || it.contains("BActivityThread", true)
+                }.takeLast(35).joinToString("\n")
+            } catch (t: Throwable) {
+                "logcat err: ${t.message}"
             }
-            traceFile.exists() -> {
-                val t = traceFile.readText().takeLast(1500)
-                traceFile.delete()
-                t
+            if (log.isNotBlank()) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        AlertDialog.Builder(this)
+                            .setTitle("microG Logcat")
+                            .setMessage(log.take(2500))
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                }
             }
-            else -> ""
-        }
-        if (msg.isNotBlank()) {
-            AlertDialog.Builder(this)
-                .setTitle("microG Diagnostic")
-                .setMessage(msg)
-                .setPositiveButton("OK", null)
-                .show()
-        }
+        }.start()
     }
 
     private fun buildUi(): View {
