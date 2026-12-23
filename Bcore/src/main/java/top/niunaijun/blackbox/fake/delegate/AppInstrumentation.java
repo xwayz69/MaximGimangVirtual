@@ -265,21 +265,20 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             return;
         }
 
-        if (appInfo == null || appInfo.labelRes == 0) {
-            return;
-        }
-
-        Resources currentRes;
-        try {
-            currentRes = activity.getResources();
-            currentRes.getText(appInfo.labelRes);
-            return;
-        } catch (Throwable ignored) {
-        }
-
         String pkg = activity.getPackageName();
         if (TextUtils.isEmpty(pkg)) {
             return;
+        }
+
+        if (appInfo != null && appInfo.labelRes != 0) {
+            try {
+                Resources currentRes = activity.getResources();
+                String resPkg = currentRes.getResourcePackageName(appInfo.labelRes);
+                if (pkg.equals(resPkg)) {
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
         }
 
         boolean safeFallbackPkg = sForcePlainApplicationPackages.contains(pkg);
