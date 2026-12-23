@@ -266,7 +266,7 @@ class MainActivity : LoadingActivity() {
         super.onResume()
         try {
             updateFreezeFabState()
-            if (::viewBinding.isInitialized && viewBinding.tabContainer.visibility == android.view.View.VISIBLE && viewBinding.bottomNav.visibility == android.view.View.VISIBLE) {
+            if (viewBinding.tabContainer.visibility == android.view.View.VISIBLE && viewBinding.bottomNav.visibility == android.view.View.VISIBLE) {
                 val id = viewBinding.bottomNav.selectedItemId
                 if (id == R.id.nav_installed || id == R.id.nav_games || id == R.id.nav_developer) {
                     viewBinding.tabContainer.removeAllViews()
