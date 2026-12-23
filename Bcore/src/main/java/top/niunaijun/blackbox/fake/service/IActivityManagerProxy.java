@@ -246,8 +246,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
                     
                     IBinder providerBinder = null;
+                    AppConfig appConfig = null;
                     if (BActivityThread.getAppPid() != -1) {
-                        AppConfig appConfig = BlackBoxCore.getBActivityManager()
+                        appConfig = BlackBoxCore.getBActivityManager()
                                 .initProcess(
                                         providerInfo.packageName,
                                         providerInfo.processName,
@@ -268,13 +269,18 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
                     content = method.invoke(who, args);
                     Reflector.with(content).field("info").set(providerInfo);
+                    int targetCallingUid = (appConfig != null && appConfig.callingBUid > 0
+                            && appConfig.callingBUid < android.os.Process.LAST_APPLICATION_UID)
+                            ? appConfig.callingBUid
+                            : BlackBoxCore.getHostUid();
                     Reflector.with(content)
                             .field("provider")
                             .set(
                                     new ContentProviderStub()
                                             .wrapper(
                                                     BRContentProviderNative.get().asInterface(providerBinder),
-                                                    providerInfo.packageName));
+                                                    providerInfo.packageName,
+                                                    targetCallingUid));
                 }
 
                 return content;

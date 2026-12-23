@@ -19,12 +19,36 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
     public static final String TAG = "ContentProviderStub";
     private IInterface mBase;
     private String mAppPkg;
+    private int mTargetUid = -1;
 
     public IInterface wrapper(final IInterface contentProviderProxy, final String appPkg) {
+        return wrapper(contentProviderProxy, appPkg, -1);
+    }
+
+    public IInterface wrapper(final IInterface contentProviderProxy, final String appPkg, final int targetUid) {
         mBase = contentProviderProxy;
         mAppPkg = appPkg;
+        mTargetUid = targetUid;
         injectHook();
         return (IInterface) getProxyInvocation();
+    }
+
+    private int getTargetUid() {
+        return mTargetUid > 0 ? mTargetUid : BlackBoxCore.getHostUid();
+    }
+
+    private void fixAttributionSourceArgs(Object[] args, int uid) {
+        if (args == null) return;
+        Class<?> attributionSourceClass = BRAttributionSource.getRealClass();
+        String pkg = mAppPkg != null ? mAppPkg : BlackBoxCore.getHostPkg();
+        for (Object arg : args) {
+            if (arg != null
+                    && attributionSourceClass != null
+                    && arg.getClass().getName().equals(attributionSourceClass.getName())) {
+                ContextCompat.fixAttributionSourceState(arg, pkg, uid);
+            }
+        }
+        AttributionSourceUtils.fixAttributionSourceInArgs(args, uid);
     }
 
     @Override
@@ -50,24 +74,12 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
         
         
         String methodName = method.getName();
+        int targetUid = getTargetUid();
         
         
         
         if ("call".equals(methodName)) {
-            if (args != null) {
-                Class<?> attributionSourceClass = BRAttributionSource.getRealClass();
-                for (Object arg : args) {
-                    if (arg != null
-                            && attributionSourceClass != null
-                            && arg.getClass().getName().equals(attributionSourceClass.getName())) {
-                        ContextCompat.fixAttributionSourceState(
-                                arg,
-                                mAppPkg != null ? mAppPkg : BlackBoxCore.getHostPkg(),
-                                BlackBoxCore.getHostUid());
-                    }
-                }
-            }
-            AttributionSourceUtils.fixAttributionSourceInArgs(args);
+            fixAttributionSourceArgs(args, targetUid);
             replaceCallingPackageStringsForCall(args);
             maybeLogSamsungAccountCall("before", args, null);
         } else {
@@ -85,7 +97,7 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
                     }
                 }
                 
-                AttributionSourceUtils.fixAttributionSourceInArgs(args);
+                fixAttributionSourceArgs(args, targetUid);
             }
         }
         
@@ -141,6 +153,10 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
                 }
                 
                 throw e.getCause();
+            } finally {
+                if (targetUid != BlackBoxCore.getHostUid()) {
+                    fixAttributionSourceArgs(args, BlackBoxCore.getHostUid());
+                }
             }
         }
         
@@ -155,6 +171,10 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
                 return getSafeDefaultValue(methodName, method.getReturnType());
             }
             throw e.getCause();
+        } finally {
+            if (targetUid != BlackBoxCore.getHostUid()) {
+                fixAttributionSourceArgs(args, BlackBoxCore.getHostUid());
+            }
         }
     }
     

@@ -21,13 +21,17 @@ public class AttributionSourceUtils {
 
     
     public static void fixAttributionSourceInArgs(Object[] args) {
+        fixAttributionSourceInArgs(args, BlackBoxCore.getHostUid());
+    }
+
+    public static void fixAttributionSourceInArgs(Object[] args, int uid) {
         if (args == null) return;
         
         for (int i = 0; i < args.length; i++) {
             Object arg = args[i];
             if (arg != null && arg.getClass().getName().contains("AttributionSource")) {
                 try {
-                    fixAttributionSourceUid(arg);
+                    fixAttributionSourceUid(arg, uid);
                     Slog.d(TAG, "Fixed AttributionSource UID in method arguments");
                 } catch (Exception e) {
                     Slog.w(TAG, "Failed to fix AttributionSource in args: " + e.getMessage());
@@ -40,7 +44,7 @@ public class AttributionSourceUtils {
             Object arg = args[i];
             if (arg != null && arg.getClass().getName().contains("Bundle")) {
                 try {
-                    fixAttributionSourceInBundle(arg);
+                    fixAttributionSourceInBundle(arg, uid);
                 } catch (Exception e) {
                     Slog.w(TAG, "Failed to fix AttributionSource in Bundle: " + e.getMessage());
                 }
@@ -50,6 +54,10 @@ public class AttributionSourceUtils {
 
     
     public static void fixAttributionSourceUid(Object attributionSource) {
+        fixAttributionSourceUid(attributionSource, BlackBoxCore.getHostUid());
+    }
+
+    public static void fixAttributionSourceUid(Object attributionSource, int uid) {
         try {
             if (attributionSource == null) return;
             
@@ -62,7 +70,7 @@ public class AttributionSourceUtils {
                 try {
                     java.lang.reflect.Field uidField = attributionSourceClass.getDeclaredField(fieldName);
                     uidField.setAccessible(true);
-                    uidField.set(attributionSource, BlackBoxCore.getHostUid());
+                    uidField.set(attributionSource, uid);
                     Slog.d(TAG, "Fixed AttributionSource UID via field: " + fieldName);
                     break;
                 } catch (NoSuchFieldException e) {
@@ -74,7 +82,7 @@ public class AttributionSourceUtils {
             try {
                 java.lang.reflect.Method setUidMethod = attributionSourceClass.getDeclaredMethod("setUid", int.class);
                 setUidMethod.setAccessible(true);
-                setUidMethod.invoke(attributionSource, BlackBoxCore.getHostUid());
+                setUidMethod.invoke(attributionSource, uid);
                 Slog.d(TAG, "Fixed AttributionSource UID via setter method");
             } catch (Exception e) {
                 
@@ -102,6 +110,10 @@ public class AttributionSourceUtils {
 
     
     public static void fixAttributionSourceInBundle(Object bundle) {
+        fixAttributionSourceInBundle(bundle, BlackBoxCore.getHostUid());
+    }
+
+    public static void fixAttributionSourceInBundle(Object bundle, int uid) {
         try {
             if (bundle == null) return;
             
@@ -115,7 +127,7 @@ public class AttributionSourceUtils {
                     Object value = getMethod.invoke(bundle, key);
                     
                     if (value != null && value.getClass().getName().contains("AttributionSource")) {
-                        fixAttributionSourceUid(value);
+                        fixAttributionSourceUid(value, uid);
                         Slog.d(TAG, "Fixed AttributionSource UID in Bundle key: " + key);
                     }
                 } catch (Exception e) {
