@@ -99,6 +99,22 @@ public class IPermissionManagerProxy extends BinderInvocationStub {
     }
 
     @Override
+    public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) throws Throwable {
+        String name = method.getName();
+        if (name.contains("Permission") || name.contains("permission") || name.contains("check")) {
+            android.util.Log.e(TAG, "DIAG_PERM: " + name + " args=" + java.util.Arrays.toString(args));
+            if (args != null && args.length > 0 && args[0] instanceof String) {
+                String perm = (String) args[0];
+                if (android.Manifest.permission.INTERNET.equals(perm)
+                        || android.Manifest.permission.ACCESS_NETWORK_STATE.equals(perm)) {
+                    return PackageManager.PERMISSION_GRANTED;
+                }
+            }
+        }
+        return super.invoke(proxy, method, args);
+    }
+
+    @Override
     public boolean isBadEnv() {
         return false;
     }

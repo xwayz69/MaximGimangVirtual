@@ -1003,6 +1003,25 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         }
     }
 
+    @ProxyMethod("checkPermissionForDevice")
+    public static class CheckPermissionForDevice extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            if (args != null && args.length > 0 && args[0] instanceof String) {
+                String permission = (String) args[0];
+                if (Manifest.permission.INTERNET.equals(permission)
+                        || Manifest.permission.ACCESS_NETWORK_STATE.equals(permission)
+                        || Manifest.permission.ACCOUNT_MANAGER.equals(permission)
+                        || Manifest.permission.SEND_SMS.equals(permission)
+                        || isAudioPermission(permission)
+                        || isStorageOrMediaPermission(permission)) {
+                    return PackageManager.PERMISSION_GRANTED;
+                }
+            }
+            return method.invoke(who, args);
+        }
+    }
+
     
     private static boolean isAudioPermission(String permission) {
         if (permission == null) return false;

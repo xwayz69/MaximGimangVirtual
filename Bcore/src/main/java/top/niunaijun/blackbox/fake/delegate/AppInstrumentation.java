@@ -566,7 +566,9 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
                     android.Manifest.permission.INTERNET,
                     android.os.Process.myPid(),
                     android.os.Process.myUid());
+            int selfPerm = activity.checkSelfPermission(android.Manifest.permission.INTERNET);
             Log.e(TAG, "DIAG_WV: checkPermission(INTERNET)=" + internetPerm
+                    + " checkSelfPermission=" + selfPerm
                     + " cacheMode=" + wv.getSettings().getCacheMode()
                     + " blockNetworkLoads=" + wv.getSettings().getBlockNetworkLoads());
             wv.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);

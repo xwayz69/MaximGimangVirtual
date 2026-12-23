@@ -788,6 +788,24 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         }
     }
 
+    @ProxyMethod("checkUidPermission")
+    public static class CheckUidPermission extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            if (args != null && args.length > 0 && args[0] instanceof String) {
+                String permission = (String) args[0];
+                if (android.Manifest.permission.INTERNET.equals(permission)
+                        || android.Manifest.permission.ACCESS_NETWORK_STATE.equals(permission)
+                        || isAudioPermission(permission)
+                        || isStorageOrMediaPermission(permission)
+                        || isNotificationOrXiaomiPermission(permission)) {
+                    return PackageManager.PERMISSION_GRANTED;
+                }
+            }
+            return method.invoke(who, args);
+        }
+    }
+
     @ProxyMethod("checkSelfPermission")
     public static class CheckSelfPermission extends MethodHook {
         @Override
