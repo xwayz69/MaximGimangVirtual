@@ -355,7 +355,18 @@ public class BActivityThread extends IBActivityThread.Stub {
         }
     }
 
+    private static void gmsTrace(String pkg, String step) {
+        if (!"com.google.android.gms".equals(pkg)) return;
+        try {
+            java.io.File f = new java.io.File(BlackBoxCore.getContext().getFilesDir(), "guest_trace.txt");
+            java.io.FileWriter fw = new java.io.FileWriter(f, true);
+            fw.write(System.currentTimeMillis() + ": " + step + "\n");
+            fw.close();
+        } catch (Throwable ignored) {}
+    }
+
     public synchronized void handleBindApplication(String packageName, String processName) {
+        gmsTrace(packageName, "handleBindApplication start");
         if (isInit())
             return;
 
@@ -544,13 +555,18 @@ public class BActivityThread extends IBActivityThread.Stub {
             BRActivityThread.get(BlackBoxCore.mainThread())._set_mInitialApplication(mInitialApplication);
             ContextCompat.fix((Context) BRActivityThread.get(BlackBoxCore.mainThread()).getSystemContext());
             ContextCompat.fix(mInitialApplication);
+            gmsTrace(packageName, "installProviders");
             installProviders(mInitialApplication, bindData.processName, bindData.providers);
 
+            gmsTrace(packageName, "onBeforeApplicationOnCreate");
             onBeforeApplicationOnCreate(packageName, processName, application);
+            gmsTrace(packageName, "callApplicationOnCreate");
             AppInstrumentation.get().callApplicationOnCreate(application);
+            gmsTrace(packageName, "onAfterApplicationOnCreate");
             onAfterApplicationOnCreate(packageName, processName, application);
 
             HookManager.get().checkEnv(HCallbackProxy.class);
+            gmsTrace(packageName, "handleBindApplication done");
         } catch (Exception e) {
             Slog.e(TAG, "Critical error in handleBindApplication", e);
             throw new RuntimeException("Unable to makeApplication", e);

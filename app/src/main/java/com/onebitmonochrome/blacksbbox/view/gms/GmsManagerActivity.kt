@@ -65,16 +65,26 @@ class GmsManagerActivity : LoadingActivity() {
     override fun onResume() {
         super.onResume()
         val crashFile = java.io.File(BlackBoxCore.getContext().filesDir, "last_guest_crash.txt")
-        if (crashFile.exists()) {
-            val txt = crashFile.readText().take(1500)
-            crashFile.delete()
-            if (txt.isNotBlank()) {
-                AlertDialog.Builder(this)
-                    .setTitle("Guest Crash Log")
-                    .setMessage(txt)
-                    .setPositiveButton("OK", null)
-                    .show()
+        val traceFile = java.io.File(BlackBoxCore.getContext().filesDir, "guest_trace.txt")
+        val msg = when {
+            crashFile.exists() -> {
+                val t = crashFile.readText().take(1500)
+                crashFile.delete()
+                t
             }
+            traceFile.exists() -> {
+                val t = traceFile.readText().takeLast(1500)
+                traceFile.delete()
+                t
+            }
+            else -> ""
+        }
+        if (msg.isNotBlank()) {
+            AlertDialog.Builder(this)
+                .setTitle("microG Diagnostic")
+                .setMessage(msg)
+                .setPositiveButton("OK", null)
+                .show()
         }
     }
 
@@ -284,6 +294,8 @@ class GmsManagerActivity : LoadingActivity() {
     private fun openAddGoogleAccount(userID: Int) {
         val crashFile = java.io.File(BlackBoxCore.getContext().filesDir, "last_guest_crash.txt")
         if (crashFile.exists()) crashFile.delete()
+        val traceFile = java.io.File(BlackBoxCore.getContext().filesDir, "guest_trace.txt")
+        if (traceFile.exists()) traceFile.delete()
         toast("Opening microG...")
         Thread {
             val bpm = BlackBoxCore.getBPackageManager()
