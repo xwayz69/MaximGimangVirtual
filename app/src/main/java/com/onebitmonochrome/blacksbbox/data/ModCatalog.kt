@@ -27,7 +27,8 @@ data class ModInfo(
     val icon: String,
     val features: List<String>,
     val description: String,
-    val screenshots: List<String>
+    val screenshots: List<String>,
+    val modUrl: String = ""
 )
 
 /**
@@ -93,7 +94,8 @@ object ModCatalog {
                 icon = o.optString("icon", ""),
                 features = o.optJSONArray("features").toStrings(),
                 description = o.optString("description", ""),
-                screenshots = o.optJSONArray("screenshots").toStrings()
+                screenshots = o.optJSONArray("screenshots").toStrings(),
+                modUrl = o.optString("mod_url", "")
             )
         }.filter { it.pkg.isNotBlank() }
     }

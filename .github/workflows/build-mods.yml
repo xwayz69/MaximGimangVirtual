@@ -1,0 +1,55 @@
+name: Build Per-Game Mod .so
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'mods-src/**'
+      - '.github/workflows/build-mods.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-mods:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Compile per-game arm64-v8a libmod.so
+        run: |
+          NDK_BIN="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          if [ ! -d "$NDK_BIN" ]; then
+            NDK_BIN=$(find "$ANDROID_HOME/ndk" -maxdepth 4 -name "aarch64-linux-android*-clang++" -printf '%h\n' | sort -V | tail -n 1)
+          fi
+          CXX="$NDK_BIN/aarch64-linux-android24-clang++"
+          echo "Using compiler: $CXX"
+          for dir in mods-src/*/; do
+            [ -d "$dir" ] || continue
+            pkg=$(basename "$dir")
+            out_dir="catalog/mods/$pkg/arm64-v8a"
+            mkdir -p "$out_dir"
+            "$CXX" -shared -fPIC -O2 -std=c++17 \
+              -fvisibility=hidden -ffunction-sections -fdata-sections -w \
+              -Wl,--gc-sections,--strip-all,-z,max-page-size=16384 \
+              -I Bcore/src/main/cpp \
+              "$dir"*.cpp \
+              Bcore/src/main/cpp/Dobby/arm64-v8a/libdobby.a \
+              -llog -landroid \
+              -o "$out_dir/libmod.so"
+            ls -lh "$out_dir/libmod.so"
+          done
+
+      - name: Commit compiled .so to catalog/mods
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add catalog/mods
+          if ! git diff --cached --quiet; then
+            git commit -m "Build per-game mod .so into catalog/mods [skip ci]"
+            git push
+          else
+            echo "No .so changes to commit"
+          fi

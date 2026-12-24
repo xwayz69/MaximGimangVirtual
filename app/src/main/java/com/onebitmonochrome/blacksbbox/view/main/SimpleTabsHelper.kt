@@ -141,8 +141,8 @@ object SimpleTabsHelper {
 
     private fun launchApkWithOverlay(ctx: android.content.Context, pkg: String, userId: Int) {
         val core = BlackBoxCore.get()
-        if (ModCatalog.find(pkg) != null) {
-            Thread { try { ModAssetHelper.extractNativeMods(ctx, pkg) } catch (_: Throwable) {} }.start()
+        val modInfo = ModCatalog.find(pkg)
+        if (modInfo != null) {
             val canOverlay = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
                 android.provider.Settings.canDrawOverlays(ctx)
             if (!canOverlay) {
@@ -164,11 +164,29 @@ object SimpleTabsHelper {
                     .show()
                 return
             }
-            try {
-                val svc = Intent(ctx, ModOverlayService::class.java)
-                    .putExtra(ModOverlayService.EXTRA_PKG, pkg)
-                androidx.core.content.ContextCompat.startForegroundService(ctx, svc)
-            } catch (_: Throwable) {}
+
+            val startOverlayAndLaunch = {
+                try {
+                    val svc = Intent(ctx, ModOverlayService::class.java)
+                        .putExtra(ModOverlayService.EXTRA_PKG, pkg)
+                    androidx.core.content.ContextCompat.startForegroundService(ctx, svc)
+                } catch (_: Throwable) {}
+                core.launchApk(pkg, userId)
+            }
+
+            if (modInfo.modUrl.isNotBlank() && !ModAssetHelper.hasLocalMod(ctx, pkg)) {
+                ctx.toast("Downloading ${modInfo.name} mod...")
+                Thread {
+                    try { ModAssetHelper.extractNativeMods(ctx, pkg) } catch (_: Throwable) {}
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        startOverlayAndLaunch()
+                    }
+                }.start()
+                return
+            }
+            Thread { try { ModAssetHelper.extractNativeMods(ctx, pkg) } catch (_: Throwable) {} }.start()
+            startOverlayAndLaunch()
+            return
         }
         core.launchApk(pkg, userId)
     }

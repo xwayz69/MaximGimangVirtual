@@ -181,18 +181,6 @@ public class BActivityThread extends IBActivityThread.Stub {
             return;
         }
         try {
-            String nativeDir = BlackBoxCore.getContext().getApplicationInfo().nativeLibraryDir;
-            if (nativeDir != null) {
-                File builtinMod = new File(nativeDir, "libmaximmod.so");
-                if (builtinMod.isFile()) {
-                    try {
-                        System.load(builtinMod.getAbsolutePath());
-                        Slog.d(TAG, "Loaded builtin libmaximmod.so for " + packageName);
-                    } catch (Throwable t) {
-                        Slog.e(TAG, "Failed loading libmaximmod.so for " + packageName, t);
-                    }
-                }
-            }
             File modDir = new File(BlackBoxCore.getContext().getFilesDir(), "mods/" + packageName);
             if (!modDir.isDirectory()) {
                 return;

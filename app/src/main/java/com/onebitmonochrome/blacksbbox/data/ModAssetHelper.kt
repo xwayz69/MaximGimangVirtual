@@ -5,6 +5,8 @@ import android.os.Environment
 import top.niunaijun.blackbox.core.env.BEnvironment
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 object ModAssetHelper {
 
@@ -21,9 +23,54 @@ object ModAssetHelper {
         return CopyResult(obbCount, dataCount, modSos)
     }
 
+    fun hasLocalMod(ctx: Context, pkg: String): Boolean {
+        val dir = File(ctx.filesDir, "mods/$pkg")
+        val files = dir.listFiles() ?: return false
+        return files.any { it != null && it.isFile && it.name.endsWith(".so") && it.length() > 0L }
+    }
+
     fun extractNativeMods(ctx: Context, pkg: String): Int {
         val outDir = File(ctx.filesDir, "mods/$pkg").apply { mkdirs() }
         var count = 0
+
+        // 0. Download per-game mod.so from GitHub (mod_url in catalog/mods.json)
+        val modInfo = ModCatalog.find(pkg) ?: ModCatalog.load(ctx).firstOrNull { it.pkg == pkg }
+        val modUrl = modInfo?.modUrl?.trim().orEmpty()
+        if (modUrl.isNotEmpty()) {
+            val dst = File(outDir, "libmod.so")
+            val tmp = File(outDir, "libmod.so.tmp")
+            val ok = try {
+                val conn = (URL(modUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 20000
+                    instanceFollowRedirects = true
+                }
+                if (conn.responseCode in 200..299) {
+                    conn.inputStream.use { input ->
+                        FileOutputStream(tmp).use { output -> input.copyTo(output) }
+                    }
+                    if (tmp.length() > 1024L) {
+                        if (dst.exists()) dst.delete()
+                        tmp.renameTo(dst)
+                        dst.setReadable(true, false)
+                        dst.setExecutable(true, false)
+                        true
+                    } else {
+                        tmp.delete()
+                        false
+                    }
+                } else {
+                    conn.disconnect()
+                    false
+                }
+            } catch (_: Throwable) {
+                tmp.delete()
+                false
+            }
+            if (ok || (dst.isFile && dst.length() > 0L)) {
+                count++
+            }
+        }
 
         // 1. Extract bundled .so from APK assets/mods/<pkg>/arm64-v8a or assets/mods/<pkg>/
         val assetPaths = listOf("mods/$pkg/arm64-v8a", "mods/$pkg")

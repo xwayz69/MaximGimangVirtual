@@ -52,7 +52,8 @@
       "icon": "",
       "features": ["ESP (skip team)", "FOV Aim Sticky", "Fire Speed", "2x Multiple Damage", "Unlimited Energy", "Anti Report", "Skip Ads"],
       "description": "Gridpunk is a cyberpunk-styled online shooter. Fight in neon arenas, upgrade your gear and climb the leaderboards.",
-      "screenshots": []
+      "screenshots": [],
+      "mod_url": "https://raw.githubusercontent.com/xwayz69/MaximGimangVirtual/main/catalog/mods/com.NeverGames.Gridpunk/arm64-v8a/libmod.so"
     },
     {
       "name": "LuvPlace",

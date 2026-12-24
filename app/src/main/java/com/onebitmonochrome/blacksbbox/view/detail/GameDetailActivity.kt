@@ -280,15 +280,18 @@ class GameDetailActivity : AppCompatActivity() {
             val res = try { BlackBoxCore.get().installPackageAsUser(pkg, userId) } catch (t: Throwable) { null }
             var copyRes: ModAssetHelper.CopyResult? = null
             if (res?.success == true) {
-                runOnUiThread { mainBtn.text = "COPYING DATA (NOT USE INTERNET)..." }
+                runOnUiThread { mainBtn.text = "DOWNLOADING MOD & DATA..." }
                 copyRes = try { ModAssetHelper.prepareGameDataAndMods(this, pkg, userId) } catch (_: Throwable) { null }
             }
             runOnUiThread {
                 busy = false
                 mainBtn.alpha = 1f
                 if (res?.success == true) {
-                    val extra = if (copyRes != null && (copyRes.obbFiles > 0 || copyRes.dataFiles > 0))
-                        " (OBB: ${copyRes.obbFiles}, Data: ${copyRes.dataFiles})" else ""
+                    val parts = mutableListOf<String>()
+                    if (copyRes != null && copyRes.modSos > 0) parts.add("Mod: ${copyRes.modSos}")
+                    if (copyRes != null && copyRes.obbFiles > 0) parts.add("OBB: ${copyRes.obbFiles}")
+                    if (copyRes != null && copyRes.dataFiles > 0) parts.add("Data: ${copyRes.dataFiles}")
+                    val extra = if (parts.isNotEmpty()) " (${parts.joinToString(", ")})" else ""
                     toast("${mod.name} installed$extra")
                 } else {
                     toast("Install failed: ${res?.msg ?: "unknown error"}")
