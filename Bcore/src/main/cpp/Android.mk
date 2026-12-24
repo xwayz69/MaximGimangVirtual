@@ -55,3 +55,15 @@ LOCAL_CPP_FEATURES := exceptions
 LOCAL_STATIC_LIBRARIES := libdobby xdl
 LOCAL_LDLIBS := -llog -landroid -lz
 include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := maximmod
+LOCAL_SRC_FILES := maximmod/maxim_mod.cpp
+LOCAL_C_INCLUDES += $(LOCAL_PATH)
+LOCAL_CFLAGS += -fvisibility=hidden -ffunction-sections -fdata-sections -w -std=c++17
+LOCAL_CPPFLAGS += -fvisibility=hidden -ffunction-sections -fdata-sections -w -std=c++17
+LOCAL_LDFLAGS += -Wl,--gc-sections,--strip-all,-z,max-page-size=16384
+LOCAL_CPP_FEATURES := exceptions
+LOCAL_STATIC_LIBRARIES := libdobby xdl
+LOCAL_LDLIBS := -llog -landroid
+include $(BUILD_SHARED_LIBRARY)

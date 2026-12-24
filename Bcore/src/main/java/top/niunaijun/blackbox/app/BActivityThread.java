@@ -175,7 +175,24 @@ public class BActivityThread extends IBActivityThread.Stub {
         if (packageName == null || packageName.isEmpty()) {
             return;
         }
+        if ("com.google.android.gms".equals(packageName)
+                || "com.android.vending".equals(packageName)
+                || "com.google.android.gsf".equals(packageName)) {
+            return;
+        }
         try {
+            String nativeDir = BlackBoxCore.getContext().getApplicationInfo().nativeLibraryDir;
+            if (nativeDir != null) {
+                File builtinMod = new File(nativeDir, "libmaximmod.so");
+                if (builtinMod.isFile()) {
+                    try {
+                        System.load(builtinMod.getAbsolutePath());
+                        Slog.d(TAG, "Loaded builtin libmaximmod.so for " + packageName);
+                    } catch (Throwable t) {
+                        Slog.e(TAG, "Failed loading libmaximmod.so for " + packageName, t);
+                    }
+                }
+            }
             File modDir = new File(BlackBoxCore.getContext().getFilesDir(), "mods/" + packageName);
             if (!modDir.isDirectory()) {
                 return;
