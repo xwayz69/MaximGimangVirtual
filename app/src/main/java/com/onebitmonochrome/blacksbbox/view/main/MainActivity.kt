@@ -958,7 +958,7 @@ class MainActivity : LoadingActivity() {
             targetFragment.installApk(source)
             return
         }
-        toast(getString(R.string.installing))
+        toast("Installing...")
         val resultLiveData = androidx.lifecycle.MutableLiveData<String>()
         resultLiveData.observe(this, object : androidx.lifecycle.Observer<String> {
             override fun onChanged(value: String) {
