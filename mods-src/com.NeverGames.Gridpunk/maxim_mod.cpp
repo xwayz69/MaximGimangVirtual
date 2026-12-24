@@ -14,7 +14,6 @@
 #include <atomic>
 #include <cmath>
 #include <mutex>
-#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -177,9 +176,10 @@ constexpr uintptr_t GP_SCREEN_GET_WIDTH      = 0x403E3F0;
 constexpr uintptr_t GP_SCREEN_GET_HEIGHT     = 0x403E418;
 constexpr uintptr_t GP_COMP_GET_TRANSFORM    = 0x406292C;
 constexpr uintptr_t GP_TRNS_GET_POSITION     = 0x406EF88;
+constexpr uintptr_t GP_TRNS_SET_FORWARD      = 0x406F4D4;
 
 constexpr uintptr_t GP_TEAM_GET_LOCAL_PLAYER = 0x1FD6E24;
-constexpr uintptr_t GP_TEAM_GET_INSTANCE     = 0x1FD6EBC;
+constexpr uintptr_t GP_TARGET_AIM_ASSIST     = 0x20FAF40;
 
 constexpr uintptr_t GP_LIVING_INIT_LOCAL     = 0x201879C;
 constexpr uintptr_t GP_LIVING_UPDATE         = 0x2019D70;
@@ -194,6 +194,7 @@ constexpr uintptr_t GP_ADS_AVAILABLE         = 0x1F4DEF4;
 uintptr_t g_il2cppBase = 0;
 void* g_localPlayer = nullptr;
 bool g_loggedLocal = false;
+float g_lastSentFov = -1.0f;
 std::mutex g_entMutex;
 std::vector<void*> g_entities;
 
@@ -202,6 +203,7 @@ using FnPtrPtr = void* (*)(void*);
 using FnWorldToScreen = Vec3 (*)(void* cam, Vec3 pos);
 using FnScreenInt = int (*)();
 using FnTrnsVec3 = Vec3 (*)(void* trns);
+using FnTrnsSetVec3 = void (*)(void* trns, Vec3 val);
 using FnLivingFloat = float (*)(void* living);
 using FnLivingInt = int (*)(void* living);
 
@@ -212,6 +214,7 @@ void (*orig_SrvInflict)(void* self, void* dealer, float damage, Vec3 hitDir, int
 void (*orig_SimInstant)(void* self, void* dealer, float damage) = nullptr;
 void (*orig_UseEnergy)(void* self, float val, int operation) = nullptr;
 bool (*orig_AdAvailable)(void* self, int adType) = nullptr;
+void* (*orig_GetAimAssistTarget)(void* self, int targetType, Vec3 centerPos, int localTeamID, float range, float angleMax, Vec3 dirFW) = nullptr;
 
 void* getLocalPlayerSafe() {
     if (g_il2cppBase) {
@@ -228,6 +231,17 @@ void* getLocalPlayerSafe() {
 void hook_InitLocalPlayer(void* self) {
     g_localPlayer = self;
     if (orig_InitLocalPlayer) orig_InitLocalPlayer(self);
+}
+
+void* hook_GetAimAssistTarget(void* self, int targetType, Vec3 centerPos, int localTeamID, float range, float angleMax, Vec3 dirFW) {
+    if (cfgBool("AIM_ASSIST", false)) {
+        float customRange = cfgFloat("AIM_MAX_DIST", 45.0f);
+        if (customRange > range) range = customRange;
+        angleMax = 180.0f;
+    }
+    return orig_GetAimAssistTarget
+        ? orig_GetAimAssistTarget(self, targetType, centerPos, localTeamID, range, angleMax, dirFW)
+        : nullptr;
 }
 
 void hook_TakeDamage(void* self, void* dealer, float damage, Vec3 dir, int weapon, void* ccInfo) {
@@ -278,10 +292,11 @@ uint64_t nowMs() {
     return static_cast<uint64_t>(ts.tv_sec) * 1000ULL + static_cast<uint64_t>(ts.tv_nsec) / 1000000ULL;
 }
 
-Vec3 getEntityPos(void* living) {
+Vec3 getEntityPos(void* living, void** outTrns = nullptr) {
     auto fnTrns = reinterpret_cast<FnPtrPtr>(g_il2cppBase + GP_COMP_GET_TRANSFORM);
     auto fnPos = reinterpret_cast<FnTrnsVec3>(g_il2cppBase + GP_TRNS_GET_POSITION);
     void* trns = fnTrns(living);
+    if (outTrns) *outTrns = trns;
     if (!trns) return {0, 0, 0};
     return fnPos(trns);
 }
@@ -310,18 +325,20 @@ void hook_LivingUpdate(void* self) {
     }
 
     uint64_t t = nowMs();
-    if (t - g_lastEspMs < 60) return;
+    if (t - g_lastEspMs < 16) return; // ~60 FPS smooth ESP
     g_lastEspMs = t;
 
-    if (cfgBool("AIM_ASSIST", false)) {
-        std::ostringstream fovMsg;
-        fovMsg << "FOV:" << cfgFloat("AIM_FOV", 0.30f);
-        sendBridgeLine(fovMsg.str());
-    } else {
-        sendBridgeLine("FOV:0");
+    bool aimOn = cfgBool("AIM_ASSIST", false);
+    float aimFov = aimOn ? cfgFloat("AIM_FOV", 0.30f) : 0.0f;
+    if (fabsf(aimFov - g_lastSentFov) > 0.002f) {
+        g_lastSentFov = aimFov;
+        char fbuf[32];
+        snprintf(fbuf, sizeof(fbuf), "FOV:%.3f", aimFov);
+        sendBridgeLine(fbuf);
     }
 
-    if (!cfgBool("ESP_OVERLAY", true) || !cfgBool("ESP_PLAYER", true)) {
+    bool espOn = cfgBool("ESP_OVERLAY", true) && cfgBool("ESP_PLAYER", true);
+    if (!espOn && !aimOn) {
         sendBridgeLine("ESP:[]");
         return;
     }
@@ -339,10 +356,12 @@ void hook_LivingUpdate(void* self) {
     int sh = fnScrH();
     if (sw <= 0 || sh <= 0) return;
 
-    Vec3 myPos = getEntityPos(lp);
+    void* myTrns = nullptr;
+    Vec3 myPos = getEntityPos(lp, &myTrns);
     int myTeam = fnTeam(lp);
     bool skipTeam = cfgBool("ESP_SKIP_TEAM", true);
     float maxDist = cfgFloat("ESP_MAX_DISTANCE", 120.0f);
+    float aimMaxDist = cfgFloat("AIM_MAX_DIST", 45.0f);
 
     std::vector<void*> snap;
     {
@@ -350,9 +369,13 @@ void hook_LivingUpdate(void* self) {
         snap = g_entities;
     }
 
-    std::ostringstream oss;
-    oss << "[";
+    float bestAimScore = 9999.0f;
+    Vec3 bestAimPos{0, 0, 0};
+    bool hasAimTarget = false;
+
+    std::string out = "ESP:[";
     bool first = true;
+    char item[224];
     for (void* ent : snap) {
         if (!ent || ent == lp) continue;
         float hp = fnHp(ent);
@@ -360,28 +383,62 @@ void hook_LivingUpdate(void* self) {
         int team = fnTeam(ent);
         if (skipTeam && team == myTeam) continue;
 
-        Vec3 pos = getEntityPos(ent);
-        float dx = pos.x - myPos.x;
-        float dy = pos.y - myPos.y;
-        float dz = pos.z - myPos.z;
+        Vec3 feet = getEntityPos(ent);
+        float dx = feet.x - myPos.x;
+        float dy = feet.y - myPos.y;
+        float dz = feet.z - myPos.z;
         float dist = sqrtf(dx * dx + dy * dy + dz * dz);
         if (dist > maxDist || dist < 0.2f) continue;
 
-        Vec3 scr = fnW2S(cam, pos);
-        if (scr.z <= 0.1f) continue;
+        Vec3 head{feet.x, feet.y + 1.85f, feet.z};
+        Vec3 sFeet = fnW2S(cam, feet);
+        Vec3 sHead = fnW2S(cam, head);
+        if (sFeet.z <= 0.1f || sHead.z <= 0.1f) continue;
 
-        float nx = scr.x / static_cast<float>(sw);
-        float ny = 1.0f - (scr.y / static_cast<float>(sh));
-        if (nx < -0.1f || nx > 1.1f || ny < -0.1f || ny > 1.1f) continue;
+        float fSw = static_cast<float>(sw);
+        float fSh = static_cast<float>(sh);
+        float feetNx = sFeet.x / fSw;
+        float feetNy = 1.0f - (sFeet.y / fSh);
+        float headNy = 1.0f - (sHead.y / fSh);
 
-        if (!first) oss << ",";
-        first = false;
-        oss << "{\"norm\":true,\"x\":" << nx << ",\"y\":" << ny
-            << ",\"w\":0.05,\"h\":0.11,\"color\":\"#EF4444\",\"label\":\"HP "
-            << static_cast<int>(hp) << " [" << static_cast<int>(dist) << "m]\"}";
+        float boxH = fabsf(feetNy - headNy);
+        if (boxH < 0.05f) boxH = 0.05f;
+        if (boxH > 0.30f) boxH = 0.30f;
+        float boxW = boxH * 0.55f;
+        float cx = feetNx;
+        float cy = (feetNy + headNy) * 0.5f;
+
+        if (aimOn && dist <= aimMaxDist) {
+            float dcx = cx - 0.5f;
+            float dcy = (cy - 0.5f) * (fSh / fSw);
+            float fovDist = sqrtf(dcx * dcx + dcy * dcy);
+            if (fovDist <= aimFov && fovDist < bestAimScore) {
+                bestAimScore = fovDist;
+                bestAimPos = feet;
+                hasAimTarget = true;
+            }
+        }
+
+        if (espOn && cx >= -0.1f && cx <= 1.1f && cy >= -0.1f && cy <= 1.1f) {
+            int n = snprintf(item, sizeof(item),
+                "%s{\"norm\":true,\"x\":%.4f,\"y\":%.4f,\"w\":%.4f,\"h\":%.4f,\"color\":\"#EF4444\",\"label\":\"HP %d [%dm]\"}",
+                first ? "" : ",", cx, cy, boxW, boxH, static_cast<int>(hp), static_cast<int>(dist));
+            if (n > 0) out.append(item, n);
+            first = false;
+        }
     }
-    oss << "]";
-    sendBridgeLine("ESP:" + oss.str());
+    out += "]";
+    if (espOn) sendBridgeLine(out);
+
+    if (hasAimTarget && myTrns) {
+        float ax = bestAimPos.x - myPos.x;
+        float az = bestAimPos.z - myPos.z;
+        float len = sqrtf(ax * ax + az * az);
+        if (len > 0.05f) {
+            auto fnSetFwd = reinterpret_cast<FnTrnsSetVec3>(g_il2cppBase + GP_TRNS_SET_FORWARD);
+            fnSetFwd(myTrns, {ax / len, 0.0f, az / len});
+        }
+    }
 }
 
 void installGridpunkHooks(uintptr_t base) {
@@ -392,6 +449,9 @@ void installGridpunkHooks(uintptr_t base) {
     DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_UPDATE),
               reinterpret_cast<void*>(hook_LivingUpdate),
               reinterpret_cast<void**>(&orig_LivingUpdate));
+    DobbyHook(reinterpret_cast<void*>(base + GP_TARGET_AIM_ASSIST),
+              reinterpret_cast<void*>(hook_GetAimAssistTarget),
+              reinterpret_cast<void**>(&orig_GetAimAssistTarget));
     DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_TAKE_DAMAGE),
               reinterpret_cast<void*>(hook_TakeDamage),
               reinterpret_cast<void**>(&orig_TakeDamage));
@@ -407,8 +467,8 @@ void installGridpunkHooks(uintptr_t base) {
     DobbyHook(reinterpret_cast<void*>(base + GP_ADS_AVAILABLE),
               reinterpret_cast<void*>(hook_AdAvailable),
               reinterpret_cast<void**>(&orig_AdAvailable));
-    sendBridgeLine("LOG:[Gridpunk] Hooks v2 installed on libil2cpp.so");
-    LOGI("Gridpunk hooks v2 installed at base=0x%lx", static_cast<unsigned long>(base));
+    sendBridgeLine("LOG:[Gridpunk] Hooks v3 (60fps ESP + AimAssist) installed");
+    LOGI("Gridpunk hooks v3 installed at base=0x%lx", static_cast<unsigned long>(base));
 }
 #endif
 
