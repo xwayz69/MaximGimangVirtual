@@ -413,12 +413,11 @@ class GmsManagerActivity : LoadingActivity() {
             val core = BlackBoxCore.get()
             try {
                 val playGamesPkg = "com.google.android.play.games"
-                if (!core.isInstalled(playGamesPkg, userID)) {
-                    packageManager.getApplicationInfo(playGamesPkg, 0)
-                    core.installPackageAsUser(playGamesPkg, userID)
+                if (core.isInstalled(playGamesPkg, userID)) {
+                    core.uninstallPackageAsUser(playGamesPkg, userID)
                 }
             } catch (_: Throwable) {}
-            listOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending", "com.google.android.play.games").forEach {
+            listOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending").forEach {
                 try { core.stopPackage(it, userID) } catch (_: Exception) {}
             }
             runOnUiThread { toast("Google services restarted") }
