@@ -1,6 +1,7 @@
 package top.niunaijun.blackbox.core;
 
 
+import android.os.Binder;
 import android.os.Process;
 import android.util.Log;
 
@@ -8,6 +9,7 @@ import androidx.annotation.Keep;
 
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 import dalvik.system.DexFile;
 import top.niunaijun.blackbox.BlackBoxCore;
@@ -51,6 +53,9 @@ public class NativeCore {
     );
 
 
+    private static final ConcurrentHashMap<Integer, Integer> sPidToBuidCache = new ConcurrentHashMap<>();
+    private static final ThreadLocal<Boolean> sResolvingCallingUid = new ThreadLocal<>();
+
     @Keep
     public static int getCallingUid(int origCallingUid) {
         try {
@@ -65,6 +70,29 @@ public class NativeCore {
                 String appPackageName = BlackBoxCore.getAppPackageName();
                 if (appPackageName != null && appPackageName.equals("com.google.android.webview")){
                     return Process.myUid();
+                }
+
+                int callingPid = Binder.getCallingPid();
+                if (callingPid > 0 && callingPid != Process.myPid() && BlackBoxCore.get().isAppProcess()) {
+                    Integer cachedBuid = sPidToBuidCache.get(callingPid);
+                    if (cachedBuid != null && cachedBuid > 0 && cachedBuid < Process.LAST_APPLICATION_UID) {
+                        return cachedBuid;
+                    }
+                    if (!Boolean.TRUE.equals(sResolvingCallingUid.get())) {
+                        sResolvingCallingUid.set(Boolean.TRUE);
+                        try {
+                            int resolvedBuid = BlackBoxCore.getBActivityManager().getBUidByPid(callingPid);
+                            if (resolvedBuid > 0 && resolvedBuid < Process.LAST_APPLICATION_UID) {
+                                if (sPidToBuidCache.size() > 256) {
+                                    sPidToBuidCache.clear();
+                                }
+                                sPidToBuidCache.put(callingPid, resolvedBuid);
+                                return resolvedBuid;
+                            }
+                        } finally {
+                            sResolvingCallingUid.remove();
+                        }
+                    }
                 }
 
                 try {

@@ -490,4 +490,13 @@ public class BActivityManager extends BlackManager<IBActivityManagerService> {
         }
         return -1;
     }
+
+    public int getBUidByPid(int pid) {
+        try {
+            return getService().getBUidByPid(pid);
+        } catch (RemoteException e) {
+            e.printStackTrace();
+        }
+        return -1;
+    }
 }

@@ -60,4 +60,5 @@ interface IBActivityManagerService {
     int getUidForIntentSender(in IBinder target, int userId);
 
     int startActivityWithResult(in Intent intent, int userId);
+    int getBUidByPid(int pid);
 }
