@@ -38,7 +38,7 @@ jobs:
             pkg=$(basename "$dir")
             out_dir="catalog/mods/$pkg/arm64-v8a"
             mkdir -p "$out_dir"
-            "$CXX" -shared -fPIC -O2 -std=c++17 \
+            "$CXX" -shared -fPIC -O2 -std=c++17 -static-libstdc++ \
               -fvisibility=hidden -ffunction-sections -fdata-sections -w \
               -Wl,--gc-sections,--strip-all,-z,max-page-size=16384 \
               -I Bcore/src/main/cpp \
