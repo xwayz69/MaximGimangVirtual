@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <atomic>
@@ -19,7 +20,6 @@
 #include <vector>
 
 #include "Dobby/dobby.h"
-#include "xdl.h"
 
 #define LOG_TAG "MaximMod"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -329,20 +329,20 @@ void hook_LivingUpdate(void* self) {
 void installGridpunkHooks(uintptr_t base) {
     g_il2cppBase = base;
     DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_INIT_LOCAL),
-              reinterpret_cast<dobby_dummy_func_t>(hook_InitLocalPlayer),
-              reinterpret_cast<dobby_dummy_func_t*>(&orig_InitLocalPlayer));
+              reinterpret_cast<void*>(hook_InitLocalPlayer),
+              reinterpret_cast<void**>(&orig_InitLocalPlayer));
     DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_UPDATE),
-              reinterpret_cast<dobby_dummy_func_t>(hook_LivingUpdate),
-              reinterpret_cast<dobby_dummy_func_t*>(&orig_LivingUpdate));
+              reinterpret_cast<void*>(hook_LivingUpdate),
+              reinterpret_cast<void**>(&orig_LivingUpdate));
     DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_TAKE_DAMAGE),
-              reinterpret_cast<dobby_dummy_func_t>(hook_TakeDamage),
-              reinterpret_cast<dobby_dummy_func_t*>(&orig_TakeDamage));
+              reinterpret_cast<void*>(hook_TakeDamage),
+              reinterpret_cast<void**>(&orig_TakeDamage));
     DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_USE_ENERGY),
-              reinterpret_cast<dobby_dummy_func_t>(hook_UseEnergy),
-              reinterpret_cast<dobby_dummy_func_t*>(&orig_UseEnergy));
+              reinterpret_cast<void*>(hook_UseEnergy),
+              reinterpret_cast<void**>(&orig_UseEnergy));
     DobbyHook(reinterpret_cast<void*>(base + GP_ADS_AVAILABLE),
-              reinterpret_cast<dobby_dummy_func_t>(hook_AdAvailable),
-              reinterpret_cast<dobby_dummy_func_t*>(&orig_AdAvailable));
+              reinterpret_cast<void*>(hook_AdAvailable),
+              reinterpret_cast<void**>(&orig_AdAvailable));
     sendBridgeLine("LOG:[Gridpunk] Hooks installed on libil2cpp.so");
     LOGI("Gridpunk hooks installed at base=0x%lx", static_cast<unsigned long>(base));
 }
