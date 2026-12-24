@@ -35,7 +35,6 @@ struct Vec3 {
     float z;
 };
 
-// Runtime config updated live from ModOverlayService over 127.0.0.1:27052
 std::mutex g_cfgMutex;
 std::unordered_map<std::string, std::string> g_cfg;
 
@@ -176,33 +175,55 @@ constexpr uintptr_t GP_CAMERA_GET_MAIN       = 0x4034A40;
 constexpr uintptr_t GP_CAMERA_W2S            = 0x4034640;
 constexpr uintptr_t GP_SCREEN_GET_WIDTH      = 0x403E3F0;
 constexpr uintptr_t GP_SCREEN_GET_HEIGHT     = 0x403E418;
+constexpr uintptr_t GP_COMP_GET_TRANSFORM    = 0x406292C;
+constexpr uintptr_t GP_TRNS_GET_POSITION     = 0x406EF88;
+
+constexpr uintptr_t GP_TEAM_GET_LOCAL_PLAYER = 0x1FD6E24;
+constexpr uintptr_t GP_TEAM_GET_INSTANCE     = 0x1FD6EBC;
+
 constexpr uintptr_t GP_LIVING_INIT_LOCAL     = 0x201879C;
 constexpr uintptr_t GP_LIVING_UPDATE         = 0x2019D70;
-constexpr uintptr_t GP_LIVING_GET_POS        = 0x202E754;
 constexpr uintptr_t GP_LIVING_GET_HEALTH     = 0x201568C;
-constexpr uintptr_t GP_LIVING_GET_HEALTH_MAX = 0x2015478;
 constexpr uintptr_t GP_LIVING_GET_TEAM_ID    = 0x2016CE4;
 constexpr uintptr_t GP_LIVING_TAKE_DAMAGE    = 0x201E160;
+constexpr uintptr_t GP_LIVING_SRV_INFLICT    = 0x201E434;
+constexpr uintptr_t GP_LIVING_SIM_INSTANT    = 0x201E9F0;
 constexpr uintptr_t GP_LIVING_USE_ENERGY     = 0x2021000;
 constexpr uintptr_t GP_ADS_AVAILABLE         = 0x1F4DEF4;
 
 uintptr_t g_il2cppBase = 0;
 void* g_localPlayer = nullptr;
+bool g_loggedLocal = false;
 std::mutex g_entMutex;
 std::vector<void*> g_entities;
 
-using FnCameraGetMain = void* (*)();
+using FnStaticPtr = void* (*)();
+using FnPtrPtr = void* (*)(void*);
 using FnWorldToScreen = Vec3 (*)(void* cam, Vec3 pos);
 using FnScreenInt = int (*)();
-using FnLivingVec3 = Vec3 (*)(void* living);
+using FnTrnsVec3 = Vec3 (*)(void* trns);
 using FnLivingFloat = float (*)(void* living);
 using FnLivingInt = int (*)(void* living);
 
 void (*orig_InitLocalPlayer)(void* self) = nullptr;
 void (*orig_LivingUpdate)(void* self) = nullptr;
 void (*orig_TakeDamage)(void* self, void* dealer, float damage, Vec3 dir, int weapon, void* ccInfo) = nullptr;
+void (*orig_SrvInflict)(void* self, void* dealer, float damage, Vec3 hitDir, int weapon, void* ccInfo) = nullptr;
+void (*orig_SimInstant)(void* self, void* dealer, float damage) = nullptr;
 void (*orig_UseEnergy)(void* self, float val, int operation) = nullptr;
 bool (*orig_AdAvailable)(void* self, int adType) = nullptr;
+
+void* getLocalPlayerSafe() {
+    if (g_il2cppBase) {
+        auto fn = reinterpret_cast<FnStaticPtr>(g_il2cppBase + GP_TEAM_GET_LOCAL_PLAYER);
+        void* lp = fn();
+        if (lp) {
+            g_localPlayer = lp;
+            return lp;
+        }
+    }
+    return g_localPlayer;
+}
 
 void hook_InitLocalPlayer(void* self) {
     g_localPlayer = self;
@@ -210,26 +231,42 @@ void hook_InitLocalPlayer(void* self) {
 }
 
 void hook_TakeDamage(void* self, void* dealer, float damage, Vec3 dir, int weapon, void* ccInfo) {
-    if (cfgBool("MULTIPLE_DMG", false) && dealer != nullptr && dealer == g_localPlayer && self != g_localPlayer) {
+    void* lp = getLocalPlayerSafe();
+    if (cfgBool("MULTIPLE_DMG", false) && dealer != nullptr && dealer == lp && self != lp) {
         float mult = cfgFloat("DAMAGE_MULT", 2.0f);
-        if (mult > 1.0f && mult <= 50.0f) {
-            damage *= mult;
-        }
+        if (mult > 1.0f && mult <= 50.0f) damage *= mult;
     }
     if (orig_TakeDamage) orig_TakeDamage(self, dealer, damage, dir, weapon, ccInfo);
 }
 
+void hook_SrvInflict(void* self, void* dealer, float damage, Vec3 hitDir, int weapon, void* ccInfo) {
+    void* lp = getLocalPlayerSafe();
+    if (cfgBool("MULTIPLE_DMG", false) && dealer != nullptr && dealer == lp && self != lp) {
+        float mult = cfgFloat("DAMAGE_MULT", 2.0f);
+        if (mult > 1.0f && mult <= 50.0f) damage *= mult;
+    }
+    if (orig_SrvInflict) orig_SrvInflict(self, dealer, damage, hitDir, weapon, ccInfo);
+}
+
+void hook_SimInstant(void* self, void* dealer, float damage) {
+    void* lp = getLocalPlayerSafe();
+    if (cfgBool("MULTIPLE_DMG", false) && dealer != nullptr && dealer == lp && self != lp) {
+        float mult = cfgFloat("DAMAGE_MULT", 2.0f);
+        if (mult > 1.0f && mult <= 50.0f) damage *= mult;
+    }
+    if (orig_SimInstant) orig_SimInstant(self, dealer, damage);
+}
+
 void hook_UseEnergy(void* self, float val, int operation) {
-    if (cfgBool("UNLI_ENERGY", false) && self != nullptr && self == g_localPlayer && val > 0.0f) {
+    void* lp = getLocalPlayerSafe();
+    if (cfgBool("UNLI_ENERGY", false) && self != nullptr && self == lp && val > 0.0f) {
         val = 0.0f;
     }
     if (orig_UseEnergy) orig_UseEnergy(self, val, operation);
 }
 
 bool hook_AdAvailable(void* self, int adType) {
-    if (cfgBool("SKIP_ADS", false)) {
-        return true;
-    }
+    if (cfgBool("SKIP_ADS", false)) return true;
     return orig_AdAvailable ? orig_AdAvailable(self, adType) : false;
 }
 
@@ -239,6 +276,14 @@ uint64_t nowMs() {
     struct timespec ts{};
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return static_cast<uint64_t>(ts.tv_sec) * 1000ULL + static_cast<uint64_t>(ts.tv_nsec) / 1000000ULL;
+}
+
+Vec3 getEntityPos(void* living) {
+    auto fnTrns = reinterpret_cast<FnPtrPtr>(g_il2cppBase + GP_COMP_GET_TRANSFORM);
+    auto fnPos = reinterpret_cast<FnTrnsVec3>(g_il2cppBase + GP_TRNS_GET_POSITION);
+    void* trns = fnTrns(living);
+    if (!trns) return {0, 0, 0};
+    return fnPos(trns);
 }
 
 void hook_LivingUpdate(void* self) {
@@ -256,22 +301,35 @@ void hook_LivingUpdate(void* self) {
         }
     }
 
-    if (self != g_localPlayer) return;
+    void* lp = getLocalPlayerSafe();
+    if (!lp || self != lp) return;
+
+    if (!g_loggedLocal) {
+        g_loggedLocal = true;
+        sendBridgeLine("LOG:[Gridpunk] LocalPlayer active!");
+    }
 
     uint64_t t = nowMs();
     if (t - g_lastEspMs < 60) return;
     g_lastEspMs = t;
+
+    if (cfgBool("AIM_ASSIST", false)) {
+        std::ostringstream fovMsg;
+        fovMsg << "FOV:" << cfgFloat("AIM_FOV", 0.30f);
+        sendBridgeLine(fovMsg.str());
+    } else {
+        sendBridgeLine("FOV:0");
+    }
 
     if (!cfgBool("ESP_OVERLAY", true) || !cfgBool("ESP_PLAYER", true)) {
         sendBridgeLine("ESP:[]");
         return;
     }
 
-    auto fnCamMain = reinterpret_cast<FnCameraGetMain>(g_il2cppBase + GP_CAMERA_GET_MAIN);
+    auto fnCamMain = reinterpret_cast<FnStaticPtr>(g_il2cppBase + GP_CAMERA_GET_MAIN);
     auto fnW2S = reinterpret_cast<FnWorldToScreen>(g_il2cppBase + GP_CAMERA_W2S);
     auto fnScrW = reinterpret_cast<FnScreenInt>(g_il2cppBase + GP_SCREEN_GET_WIDTH);
     auto fnScrH = reinterpret_cast<FnScreenInt>(g_il2cppBase + GP_SCREEN_GET_HEIGHT);
-    auto fnPos = reinterpret_cast<FnLivingVec3>(g_il2cppBase + GP_LIVING_GET_POS);
     auto fnHp = reinterpret_cast<FnLivingFloat>(g_il2cppBase + GP_LIVING_GET_HEALTH);
     auto fnTeam = reinterpret_cast<FnLivingInt>(g_il2cppBase + GP_LIVING_GET_TEAM_ID);
 
@@ -281,8 +339,8 @@ void hook_LivingUpdate(void* self) {
     int sh = fnScrH();
     if (sw <= 0 || sh <= 0) return;
 
-    Vec3 myPos = fnPos(g_localPlayer);
-    int myTeam = fnTeam(g_localPlayer);
+    Vec3 myPos = getEntityPos(lp);
+    int myTeam = fnTeam(lp);
     bool skipTeam = cfgBool("ESP_SKIP_TEAM", true);
     float maxDist = cfgFloat("ESP_MAX_DISTANCE", 120.0f);
 
@@ -296,13 +354,13 @@ void hook_LivingUpdate(void* self) {
     oss << "[";
     bool first = true;
     for (void* ent : snap) {
-        if (!ent || ent == g_localPlayer) continue;
+        if (!ent || ent == lp) continue;
         float hp = fnHp(ent);
         if (hp <= 0.0f || hp > 1000000.0f) continue;
         int team = fnTeam(ent);
         if (skipTeam && team == myTeam) continue;
 
-        Vec3 pos = fnPos(ent);
+        Vec3 pos = getEntityPos(ent);
         float dx = pos.x - myPos.x;
         float dy = pos.y - myPos.y;
         float dz = pos.z - myPos.z;
@@ -337,14 +395,20 @@ void installGridpunkHooks(uintptr_t base) {
     DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_TAKE_DAMAGE),
               reinterpret_cast<void*>(hook_TakeDamage),
               reinterpret_cast<void**>(&orig_TakeDamage));
+    DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_SRV_INFLICT),
+              reinterpret_cast<void*>(hook_SrvInflict),
+              reinterpret_cast<void**>(&orig_SrvInflict));
+    DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_SIM_INSTANT),
+              reinterpret_cast<void*>(hook_SimInstant),
+              reinterpret_cast<void**>(&orig_SimInstant));
     DobbyHook(reinterpret_cast<void*>(base + GP_LIVING_USE_ENERGY),
               reinterpret_cast<void*>(hook_UseEnergy),
               reinterpret_cast<void**>(&orig_UseEnergy));
     DobbyHook(reinterpret_cast<void*>(base + GP_ADS_AVAILABLE),
               reinterpret_cast<void*>(hook_AdAvailable),
               reinterpret_cast<void**>(&orig_AdAvailable));
-    sendBridgeLine("LOG:[Gridpunk] Hooks installed on libil2cpp.so");
-    LOGI("Gridpunk hooks installed at base=0x%lx", static_cast<unsigned long>(base));
+    sendBridgeLine("LOG:[Gridpunk] Hooks v2 installed on libil2cpp.so");
+    LOGI("Gridpunk hooks v2 installed at base=0x%lx", static_cast<unsigned long>(base));
 }
 #endif
 
