@@ -73,7 +73,9 @@ public class NativeCore {
                 }
 
                 int callingPid = Binder.getCallingPid();
-                if (callingPid > 0 && callingPid != Process.myPid() && BlackBoxCore.get().isAppProcess()) {
+                if (callingPid > 0 && callingPid != Process.myPid()
+                        && !BlackBoxCore.get().isMainProcess()
+                        && !BlackBoxCore.get().isServerProcess()) {
                     Integer cachedBuid = sPidToBuidCache.get(callingPid);
                     if (cachedBuid != null && cachedBuid > 0 && cachedBuid < Process.LAST_APPLICATION_UID) {
                         return cachedBuid;
