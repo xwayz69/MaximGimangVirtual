@@ -537,6 +537,11 @@ public class ModOverlayService extends Service {
             configMap.put("NO_REVERSE", "true");
             configMap.put("ALWAYS_FEVER", "true");
             configMap.put("AUTO_STAGE", "false");
+        } else if (p.contains("guardians")) {
+            configMap.put("ESP_OVERLAY", "true");
+            configMap.put("ESP_MAX_DISTANCE", "150.0");
+            configMap.put("MULTIPLE_DMG", "true");
+            configMap.put("DAMAGE_MULT", "5.0");
         } else {
             configMap.put("ESP_OVERLAY", "true");
             configMap.put("AIM_ASSIST", "true");
