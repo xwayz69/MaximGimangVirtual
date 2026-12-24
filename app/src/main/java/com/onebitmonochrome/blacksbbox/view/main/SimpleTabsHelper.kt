@@ -19,6 +19,7 @@ import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.data.ModAssetHelper
 import com.onebitmonochrome.blacksbbox.data.ModCatalog
 import com.onebitmonochrome.blacksbbox.data.ModInfo
+import com.onebitmonochrome.blacksbbox.overlay.ModOverlayService
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.detail.GameDetailActivity
 import com.onebitmonochrome.blacksbbox.view.fake.FakeManagerActivity
@@ -137,11 +138,45 @@ object SimpleTabsHelper {
         act.findViewById<BottomNavigationView>(R.id.bottom_nav)?.selectedItemId = id
     }
 
+    private fun launchApkWithOverlay(ctx: android.content.Context, pkg: String, userId: Int) {
+        val core = BlackBoxCore.get()
+        if (ModCatalog.find(pkg) != null) {
+            Thread { try { ModAssetHelper.extractNativeMods(ctx, pkg) } catch (_: Throwable) {} }.start()
+            val canOverlay = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+                android.provider.Settings.canDrawOverlays(ctx)
+            if (!canOverlay) {
+                androidx.appcompat.app.AlertDialog.Builder(ctx)
+                    .setTitle("Izin Overlay Diperlukan")
+                    .setMessage("Aktifkan izin 'Tampilkan di atas aplikasi lain' agar UI Mod Overlay muncul di atas game.")
+                    .setPositiveButton("Izinkan Overlay") { _, _ ->
+                        try {
+                            val i = Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:${ctx.packageName}")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            ctx.startActivity(i)
+                        } catch (_: Throwable) {}
+                    }
+                    .setNegativeButton("Launch Tanpa Overlay") { _, _ ->
+                        core.launchApk(pkg, userId)
+                    }
+                    .show()
+                return
+            }
+            try {
+                val svc = Intent(ctx, ModOverlayService::class.java)
+                    .putExtra(ModOverlayService.EXTRA_PKG, pkg)
+                androidx.core.content.ContextCompat.startForegroundService(ctx, svc)
+            } catch (_: Throwable) {}
+        }
+        core.launchApk(pkg, userId)
+    }
+
     fun launchGameWithGmsCheck(ctx: android.content.Context, pkg: String, userId: Int) {
         val core = BlackBoxCore.get()
         val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
         if (core.isInstallGms(userId) || sp.getBoolean("skip_gms_warn", false)) {
-            core.launchApk(pkg, userId)
+            launchApkWithOverlay(ctx, pkg, userId)
             return
         }
         val d = ctx.resources.displayMetrics.density
@@ -225,7 +260,7 @@ object SimpleTabsHelper {
             setPadding(0, dpx(13), 0, dpx(13))
             setOnClickListener {
                 saveSkip(); dlg?.dismiss()
-                core.launchApk(pkg, userId)
+                launchApkWithOverlay(ctx, pkg, userId)
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpx(10) })
 
