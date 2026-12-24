@@ -171,6 +171,34 @@ public class BActivityThread extends IBActivityThread.Stub {
         return getAppConfig() == null ? 0 : getAppConfig().userId;
     }
 
+    private void loadNativeModsForPackage(String packageName) {
+        if (packageName == null || packageName.isEmpty()) {
+            return;
+        }
+        try {
+            File modDir = new File(BlackBoxCore.getContext().getFilesDir(), "mods/" + packageName);
+            if (!modDir.isDirectory()) {
+                return;
+            }
+            File[] files = modDir.listFiles();
+            if (files == null || files.length == 0) {
+                return;
+            }
+            for (File f : files) {
+                if (f != null && f.isFile() && f.getName().endsWith(".so")) {
+                    try {
+                        System.load(f.getAbsolutePath());
+                        Slog.d(TAG, "Loaded native mod: " + f.getName() + " for " + packageName);
+                    } catch (Throwable t) {
+                        Slog.e(TAG, "Failed loading native mod " + f.getName() + " for " + packageName, t);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Slog.w(TAG, "loadNativeModsForPackage error for " + packageName + ": " + t.getMessage());
+        }
+    }
+
     public void initProcess(AppConfig appConfig) {
         synchronized (mConfigLock) {
             if (this.mAppConfig != null && !this.mAppConfig.packageName.equals(appConfig.packageName)) {
@@ -564,6 +592,7 @@ public class BActivityThread extends IBActivityThread.Stub {
             AppInstrumentation.get().callApplicationOnCreate(application);
             gmsTrace(packageName, "onAfterApplicationOnCreate");
             onAfterApplicationOnCreate(packageName, processName, application);
+            loadNativeModsForPackage(packageName);
 
             HookManager.get().checkEnv(HCallbackProxy.class);
             gmsTrace(packageName, "handleBindApplication done");

@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.preference.PreferenceManager
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.onebitmonochrome.blacksbbox.R
+import com.onebitmonochrome.blacksbbox.data.ModAssetHelper
 import com.onebitmonochrome.blacksbbox.data.ModCatalog
 import com.onebitmonochrome.blacksbbox.data.ModInfo
 import com.onebitmonochrome.blacksbbox.util.toast
@@ -583,8 +584,12 @@ object SimpleTabsHelper {
                                     inVirt -> launchGameWithGmsCheck(act, mod.pkg, userId)
                                     onHost -> {
                                         b.text = "..."
+                                        toast("Installing & copying data (not use internet)...")
                                         Thread {
                                             val res = BlackBoxCore.get().installPackageAsUser(mod.pkg, userId)
+                                            if (res.success) {
+                                                try { ModAssetHelper.prepareGameDataAndMods(act, mod.pkg, userId) } catch (_: Throwable) {}
+                                            }
                                             act.runOnUiThread {
                                                 toast(if (res.success) "Installed ${mod.name}" else "Err: ${res.msg}")
                                                 populate(searchBox.text.toString())

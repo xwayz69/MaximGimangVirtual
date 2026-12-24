@@ -14,6 +14,7 @@ import android.view.ViewOutlineProvider
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.onebitmonochrome.blacksbbox.data.ModAssetHelper
 import com.onebitmonochrome.blacksbbox.data.ModCatalog
 import com.onebitmonochrome.blacksbbox.data.ModInfo
 import top.niunaijun.blackbox.BlackBoxCore
@@ -36,6 +37,7 @@ class GameDetailActivity : AppCompatActivity() {
     private lateinit var mod: ModInfo
 
     private lateinit var mainBtn: TextView
+    private lateinit var installNoteTv: TextView
     private lateinit var manageCard: View
     private var busy = false
 
@@ -79,6 +81,7 @@ class GameDetailActivity : AppCompatActivity() {
             val inV = inVirtual()
             runOnUiThread {
                 mainBtn.text = if (inV) "LAUNCH NOW" else "INSTALL THE MOD"
+                installNoteTv.visibility = if (inV) View.GONE else View.VISIBLE
                 manageCard.visibility = if (inV) View.VISIBLE else View.GONE
             }
         }.start()
@@ -161,7 +164,13 @@ class GameDetailActivity : AppCompatActivity() {
             setPadding(0, dp(15), 0, dp(15))
             setOnClickListener { onMainClick() }
         }
-        body.addView(mainBtn, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        body.addView(mainBtn, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+
+        installNoteTv = tv("Copy data & OBB from device (not use internet)", 12f, TEXT2).apply {
+            gravity = Gravity.CENTER
+            visibility = if (inVirtual()) View.GONE else View.VISIBLE
+        }
+        body.addView(installNoteTv, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
         // Manage
         val manage = LinearLayout(this).apply {
@@ -265,15 +274,25 @@ class GameDetailActivity : AppCompatActivity() {
 
     private fun installIntoVirtual(after: (() -> Unit)? = null) {
         busy = true
-        mainBtn.text = "INSTALLING..."
+        mainBtn.text = "INSTALLING GAME..."
         mainBtn.alpha = 0.7f
         Thread {
             val res = try { BlackBoxCore.get().installPackageAsUser(pkg, userId) } catch (t: Throwable) { null }
+            var copyRes: ModAssetHelper.CopyResult? = null
+            if (res?.success == true) {
+                runOnUiThread { mainBtn.text = "COPYING DATA (NOT USE INTERNET)..." }
+                copyRes = try { ModAssetHelper.prepareGameDataAndMods(this, pkg, userId) } catch (_: Throwable) { null }
+            }
             runOnUiThread {
                 busy = false
                 mainBtn.alpha = 1f
-                if (res?.success == true) toast("${mod.name} installed")
-                else toast("Install failed: ${res?.msg ?: "unknown error"}")
+                if (res?.success == true) {
+                    val extra = if (copyRes != null && (copyRes.obbFiles > 0 || copyRes.dataFiles > 0))
+                        " (OBB: ${copyRes.obbFiles}, Data: ${copyRes.dataFiles})" else ""
+                    toast("${mod.name} installed$extra")
+                } else {
+                    toast("Install failed: ${res?.msg ?: "unknown error"}")
+                }
                 refreshState()
                 after?.invoke()
             }
