@@ -15,6 +15,7 @@ import android.content.pm.PackageParser;
 import android.content.pm.PermissionInfo;
 import android.content.pm.ProviderInfo;
 import android.content.pm.ServiceInfo;
+import android.content.pm.Signature;
 import android.content.res.AssetManager;
 import android.content.res.Resources;
 import android.os.Build;
@@ -197,21 +198,34 @@ public class PackageManagerCompat {
             base = BlackBoxCore.getContext().getPackageManager().getPackageInfo(p.packageName, flags);
         } catch (PackageManager.NameNotFoundException ignored) {
         }
+        Signature[] spoofedSigs = null;
+        if (base == null && p.mAppMetaData != null) {
+            String fakeSig = p.mAppMetaData.getString("fake-signature");
+            if (fakeSig != null && !fakeSig.isEmpty()) {
+                try {
+                    spoofedSigs = new Signature[]{new Signature(fakeSig)};
+                } catch (Throwable ignored) {
+                }
+            }
+        }
         if ((flags & PackageManager.GET_SIGNATURES) != 0) {
-            if (base == null) {
-                pi.signatures = p.mSignatures;
-            } else {
+            if (base != null) {
                 pi.signatures = base.signatures;
+            } else if (spoofedSigs != null) {
+                pi.signatures = spoofedSigs;
+            } else {
+                pi.signatures = p.mSignatures;
             }
         }
         if (BuildCompat.isPie()) {
             if ((flags & PackageManager.GET_SIGNING_CERTIFICATES) != 0) {
-                if (base == null) {
-                    PackageParser.SigningDetails signingDetails = PackageParser.SigningDetails.UNKNOWN;
-                    BRPackageParserSigningDetails.get(signingDetails)._set_signatures(p.mSigningDetails.signatures);
-                    pi.signingInfo = BRSigningInfo.get()._new(signingDetails);
-                } else {
+                if (base != null) {
                     pi.signingInfo = base.signingInfo;
+                } else {
+                    PackageParser.SigningDetails signingDetails = PackageParser.SigningDetails.UNKNOWN;
+                    Signature[] sigs = spoofedSigs != null ? spoofedSigs : p.mSigningDetails.signatures;
+                    BRPackageParserSigningDetails.get(signingDetails)._set_signatures(sigs);
+                    pi.signingInfo = BRSigningInfo.get()._new(signingDetails);
                 }
             }
         }
