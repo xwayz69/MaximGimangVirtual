@@ -171,6 +171,16 @@ public class BActivityThread extends IBActivityThread.Stub {
         return getAppConfig() == null ? 0 : getAppConfig().userId;
     }
 
+    private void writeModLoadDiag(String msg) {
+        try {
+            File dir = new File(BlackBoxCore.getContext().getFilesDir(), "mods");
+            if (!dir.exists()) dir.mkdirs();
+            java.io.FileOutputStream fos = new java.io.FileOutputStream(new File(dir, "last_load.txt"), true);
+            fos.write((msg + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            fos.close();
+        } catch (Throwable ignored) {}
+    }
+
     private void loadNativeModsForPackage(String packageName) {
         if (packageName == null || packageName.isEmpty()) {
             return;
@@ -183,10 +193,12 @@ public class BActivityThread extends IBActivityThread.Stub {
         try {
             File modDir = new File(BlackBoxCore.getContext().getFilesDir(), "mods/" + packageName);
             if (!modDir.isDirectory()) {
+                writeModLoadDiag("[Loader] No dir: " + modDir.getAbsolutePath());
                 return;
             }
             File[] files = modDir.listFiles();
             if (files == null || files.length == 0) {
+                writeModLoadDiag("[Loader] Empty dir for " + packageName);
                 return;
             }
             for (File f : files) {
@@ -194,13 +206,16 @@ public class BActivityThread extends IBActivityThread.Stub {
                     try {
                         System.load(f.getAbsolutePath());
                         Slog.d(TAG, "Loaded native mod: " + f.getName() + " for " + packageName);
+                        writeModLoadDiag("[Loader] Loaded " + f.getName() + " (" + f.length() + " B)");
                     } catch (Throwable t) {
                         Slog.e(TAG, "Failed loading native mod " + f.getName() + " for " + packageName, t);
+                        writeModLoadDiag("[Loader ERR] " + f.getName() + ": " + t.getMessage());
                     }
                 }
             }
         } catch (Throwable t) {
             Slog.w(TAG, "loadNativeModsForPackage error for " + packageName + ": " + t.getMessage());
+            writeModLoadDiag("[Loader ERR] " + t.getMessage());
         }
     }
 

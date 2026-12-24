@@ -174,7 +174,7 @@ object SimpleTabsHelper {
                 core.launchApk(pkg, userId)
             }
 
-            if (modInfo.modUrl.isNotBlank() && !ModAssetHelper.hasLocalMod(ctx, pkg)) {
+            if (!ModAssetHelper.hasLocalMod(ctx, pkg)) {
                 ctx.toast("Downloading ${modInfo.name} mod...")
                 Thread {
                     try { ModAssetHelper.extractNativeMods(ctx, pkg) } catch (_: Throwable) {}

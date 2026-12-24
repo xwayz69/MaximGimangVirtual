@@ -106,6 +106,18 @@ public class ModOverlayService extends Service {
         }
         loadPresetForPackage(targetPkg);
         saveConfigToFile();
+        mainHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    File diag = new File(getFilesDir(), "mods/last_load.txt");
+                    if (diag.isFile()) {
+                        String text = new String(java.nio.file.Files.readAllBytes(diag.toPath()), StandardCharsets.UTF_8).trim();
+                        if (!text.isEmpty()) appendLog(text);
+                    }
+                } catch (Exception ignored) {}
+            }
+        }, 3500);
         return START_STICKY;
     }
 

@@ -29,47 +29,64 @@ object ModAssetHelper {
         return files.any { it != null && it.isFile && it.name.endsWith(".so") && it.length() > 0L }
     }
 
+    private fun writeDiag(ctx: Context, msg: String) {
+        try {
+            val dir = File(ctx.filesDir, "mods").apply { mkdirs() }
+            File(dir, "last_load.txt").writeText(msg + "\n")
+        } catch (_: Throwable) {}
+    }
+
     fun extractNativeMods(ctx: Context, pkg: String): Int {
         val outDir = File(ctx.filesDir, "mods/$pkg").apply { mkdirs() }
         var count = 0
 
-        // 0. Download per-game mod.so from GitHub (mod_url in catalog/mods.json)
-        val modInfo = ModCatalog.find(pkg) ?: ModCatalog.load(ctx).firstOrNull { it.pkg == pkg }
-        val modUrl = modInfo?.modUrl?.trim().orEmpty()
-        if (modUrl.isNotEmpty()) {
-            val dst = File(outDir, "libmod.so")
-            val tmp = File(outDir, "libmod.so.tmp")
-            val ok = try {
-                val conn = (URL(modUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 20000
-                    instanceFollowRedirects = true
+        // 0. Download per-game mod.so from GitHub (mod_url in catalog/mods.json, with forceRefresh & fallback URL)
+        var modInfo = ModCatalog.find(pkg)
+        if (modInfo == null || modInfo.modUrl.isBlank()) {
+            modInfo = ModCatalog.load(ctx, forceRefresh = true).firstOrNull { it.pkg == pkg }
+        }
+        val modUrl = modInfo?.modUrl?.trim().orEmpty().ifEmpty {
+            "https://raw.githubusercontent.com/xwayz69/MaximGimangVirtual/main/catalog/mods/$pkg/arm64-v8a/libmod.so"
+        }
+        val dst = File(outDir, "libmod.so")
+        val tmp = File(outDir, "libmod.so.tmp")
+        var dlStatus = ""
+        val ok = try {
+            val conn = (URL(modUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 20000
+                instanceFollowRedirects = true
+            }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                conn.inputStream.use { input ->
+                    FileOutputStream(tmp).use { output -> input.copyTo(output) }
                 }
-                if (conn.responseCode in 200..299) {
-                    conn.inputStream.use { input ->
-                        FileOutputStream(tmp).use { output -> input.copyTo(output) }
-                    }
-                    if (tmp.length() > 1024L) {
-                        if (dst.exists()) dst.delete()
-                        tmp.renameTo(dst)
-                        dst.setReadable(true, false)
-                        dst.setExecutable(true, false)
-                        true
-                    } else {
-                        tmp.delete()
-                        false
-                    }
+                if (tmp.length() > 1024L) {
+                    if (dst.exists()) dst.delete()
+                    tmp.renameTo(dst)
+                    dst.setReadable(true, false)
+                    dst.setExecutable(true, false)
+                    dlStatus = "[Download] OK libmod.so (${dst.length()} bytes)"
+                    true
                 } else {
-                    conn.disconnect()
+                    tmp.delete()
+                    dlStatus = "[Download] File too small"
                     false
                 }
-            } catch (_: Throwable) {
-                tmp.delete()
+            } else {
+                conn.disconnect()
+                dlStatus = "[Download] HTTP $code for $pkg"
                 false
             }
-            if (ok || (dst.isFile && dst.length() > 0L)) {
-                count++
-            }
+        } catch (t: Throwable) {
+            tmp.delete()
+            dlStatus = "[Download] ERR: ${t.message}"
+            false
+        }
+        if (dlStatus.isNotEmpty()) writeDiag(ctx, dlStatus)
+        if (ok || (dst.isFile && dst.length() > 0L)) {
+            count++
         }
 
         // 1. Extract bundled .so from APK assets/mods/<pkg>/arm64-v8a or assets/mods/<pkg>/
