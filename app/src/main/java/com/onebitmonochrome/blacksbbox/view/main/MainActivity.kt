@@ -25,6 +25,7 @@ import top.niunaijun.blackbox.BlackBoxCore
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppFreezeManager
 import com.onebitmonochrome.blacksbbox.app.AppManager
+import com.onebitmonochrome.blacksbbox.data.AppsRepository
 import com.onebitmonochrome.blacksbbox.databinding.ActivityMainBinding
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
@@ -953,16 +954,22 @@ class MainActivity : LoadingActivity() {
         val targetFragment = supportFragmentManager.fragments
                 .filterIsInstance<AppsFragment>()
                 .firstOrNull { it.userID == userId && it.isAdded && !it.isRemoving }
-        if (targetFragment == null) {
-            val attachedUserIds = supportFragmentManager.fragments
-                    .filterIsInstance<AppsFragment>()
-                    .filter { it.isAdded && !it.isRemoving }
-                    .map { it.userID }
-            Log.w(TAG, "No attached app page for userId=$userId; attachedUserIds=$attachedUserIds")
-            toast(R.string.install_profile_unavailable)
+        if (targetFragment != null) {
+            targetFragment.installApk(source)
             return
         }
-        targetFragment.installApk(source)
+        toast(getString(R.string.installing))
+        val resultLiveData = androidx.lifecycle.MutableLiveData<String>()
+        resultLiveData.observe(this, object : androidx.lifecycle.Observer<String> {
+            override fun onChanged(value: String) {
+                resultLiveData.removeObserver(this)
+                toast(value)
+                SimpleTabsHelper.refreshDevTab()
+            }
+        })
+        Thread {
+            AppsRepository().installApk(source, userId, resultLiveData)
+        }.start()
     }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {

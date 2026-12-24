@@ -29,6 +29,12 @@ class GmsViewModel(private val mRepo: GmsRepository) : BaseViewModel() {
         }
     }
 
+    fun installHostGms(userID: Int) {
+        launchOnUI {
+            mRepo.installHostGms(userID, mUpdateInstalledLiveData)
+        }
+    }
+
     fun uninstallGms(userID: Int) {
         launchOnUI {
             mRepo.uninstallGms(userID,mUpdateInstalledLiveData)

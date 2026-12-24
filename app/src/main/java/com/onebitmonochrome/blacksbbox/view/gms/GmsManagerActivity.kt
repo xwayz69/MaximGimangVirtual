@@ -266,6 +266,10 @@ class GmsManagerActivity : LoadingActivity() {
         } else {
             card.addView(filledBtn("Add Google services") { confirmInstall(bean.userID) },
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            if (isDev) {
+                card.addView(outlineBtn("Add Host GMS (Experimental)") { confirmInstallHostGms(bean.userID) },
+                    LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            }
             card.addView(outlineBtn("Restart services") { restartServices(bean.userID) },
                 LinearLayout.LayoutParams(-1, -2))
         }
@@ -458,6 +462,18 @@ class GmsManagerActivity : LoadingActivity() {
         progressDialog = null
         progressText = null
         progressBar = null
+    }
+
+    private fun confirmInstallHostGms(userID: Int) {
+        MaterialDialog(this).show {
+            title(text = "Install Host GMS (Experimental)?")
+            message(text = "Clone official Google Play Services from this phone into Slot $userID. Slot 0 (microG) will not be affected.")
+            positiveButton(R.string.done) {
+                showLoading()
+                viewModel.installHostGms(userID)
+            }
+            negativeButton(R.string.cancel)
+        }
     }
 
     private fun confirmInstall(userID: Int) {

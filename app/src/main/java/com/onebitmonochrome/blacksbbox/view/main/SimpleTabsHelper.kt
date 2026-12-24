@@ -98,6 +98,12 @@ object SimpleTabsHelper {
             setOnClickListener { onClick() }
         }
 
+    private var devRefreshCallback: (() -> Unit)? = null
+
+    fun refreshDevTab() {
+        devRefreshCallback?.invoke()
+    }
+
     private fun avatar(act: MainActivity, letter: String, sizeDp: Int, textSp: Float) =
         TextView(act).apply {
             text = letter
@@ -457,6 +463,7 @@ object SimpleTabsHelper {
                 }
             }.start()
         }
+        devRefreshCallback = { refresh() }
         refresh()
         return root
     }
@@ -640,7 +647,7 @@ object SimpleTabsHelper {
                 ensureSlot()
                 act.runOnUiThread {
                     act.setCurrentUserForDev(DEV_SLOT_ID)
-                    ListActivity.start(act)
+                    act.showAddAppOptions(DEV_SLOT_ID)
                 }
             }.start()
         })
@@ -663,7 +670,7 @@ object SimpleTabsHelper {
                     if (rows.isEmpty()) {
                         list.addView(emptyState(act, "</>", "No developer apps",
                             "Tap + to add an app to the Developer slot.", "ADD APP") {
-                            act.setCurrentUserForDev(DEV_SLOT_ID); ListActivity.start(act)
+                            act.setCurrentUserForDev(DEV_SLOT_ID); act.showAddAppOptions(DEV_SLOT_ID)
                         })
                     }
                     for ((pkg, label, icon) in rows) {
@@ -672,6 +679,7 @@ object SimpleTabsHelper {
                 }
             }.start()
         }
+        devRefreshCallback = { refresh() }
         refresh()
         return root
     }

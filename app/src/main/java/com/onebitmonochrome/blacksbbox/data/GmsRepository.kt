@@ -295,6 +295,37 @@ class GmsRepository {
         mUpdateInstalledLiveData.postValue(bean)
     }
 
+    fun installHostGms(
+        userID: Int,
+        mUpdateInstalledLiveData: MutableLiveData<GmsInstallBean>
+    ) {
+        val core = BlackBoxCore.get()
+        var success = false
+        var errorMsg = ""
+        try {
+            val res = core.installGms(userID)
+            success = res != null && res.success
+            if (!success) {
+                errorMsg = res?.msg ?: "Host GMS install failed"
+            }
+        } catch (t: Throwable) {
+            success = false
+            errorMsg = t.message ?: t.javaClass.simpleName
+        }
+        val installedNow = core.isInstallGms(userID)
+        val hasTracesNow = core.hasGmsTraces(userID)
+        val finalSuccess = success && installedNow
+        val result = if (finalSuccess) {
+            getString(R.string.install_success)
+        } else {
+            val msg = if (errorMsg.isNotBlank()) errorMsg else "Host GMS not installed"
+            getString(R.string.install_fail, msg)
+        }
+        mUpdateInstalledLiveData.postValue(
+            GmsInstallBean(userID, finalSuccess, result, installedNow, hasTracesNow)
+        )
+    }
+
     fun uninstallGms(
         userID: Int,
         mUpdateInstalledLiveData: MutableLiveData<GmsInstallBean>
