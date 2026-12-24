@@ -272,6 +272,9 @@ class GmsRepository {
                     break
                 }
             }
+            if (success) {
+                installPlayGamesFromHostIfPresent(core, userID)
+            }
         } catch (t: Throwable) {
             success = false
             errorMsg = t.message ?: t.javaClass.simpleName
@@ -293,6 +296,18 @@ class GmsRepository {
 
         val bean = GmsInstallBean(userID, finalSuccess, result, installedNow, hasTracesNow)
         mUpdateInstalledLiveData.postValue(bean)
+    }
+
+    private fun installPlayGamesFromHostIfPresent(core: BlackBoxCore, userID: Int) {
+        val playGamesPkg = "com.google.android.play.games"
+        try {
+            if (!core.isInstalled(playGamesPkg, userID)) {
+                BlackBoxCore.getContext().packageManager.getApplicationInfo(playGamesPkg, 0)
+                core.installPackageAsUser(playGamesPkg, userID)
+            }
+        } catch (_: Throwable) {
+            // Host does not have Google Play Games installed; ignore.
+        }
     }
 
     fun uninstallGms(

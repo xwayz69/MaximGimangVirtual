@@ -145,7 +145,13 @@ class GmsManagerActivity : LoadingActivity() {
             setPadding(dp(12), 0, dp(16), 0)
             setOnClickListener { finish() }
         })
-        bar.addView(tv("Manage Google Services", 20f, bold = true))
+        bar.addView(tv("Manage Google Services", 20f, bold = true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(tv("Save Log", 13f, ACCENT, bold = true).apply {
+            background = round(SURFACE, 10, "#4A5163")
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setOnClickListener { dumpLogNow() }
+        })
         root.addView(bar)
 
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
@@ -389,10 +395,30 @@ class GmsManagerActivity : LoadingActivity() {
         }
     }
 
+    private fun dumpLogNow() {
+        Thread {
+            try {
+                val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime"))
+                val text = p.inputStream.bufferedReader().readText()
+                p.destroy()
+                saveFullLog(text)
+            } catch (t: Throwable) {
+                runOnUiThread { toast("Log err: ${t.message}") }
+            }
+        }.start()
+    }
+
     private fun restartServices(userID: Int) {
         Thread {
             val core = BlackBoxCore.get()
-            listOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending").forEach {
+            try {
+                val playGamesPkg = "com.google.android.play.games"
+                if (!core.isInstalled(playGamesPkg, userID)) {
+                    packageManager.getApplicationInfo(playGamesPkg, 0)
+                    core.installPackageAsUser(playGamesPkg, userID)
+                }
+            } catch (_: Throwable) {}
+            listOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending", "com.google.android.play.games").forEach {
                 try { core.stopPackage(it, userID) } catch (_: Exception) {}
             }
             runOnUiThread { toast("Google services restarted") }
