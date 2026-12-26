@@ -28,6 +28,11 @@ public class ProxyServiceRecord {
         shadow.putExtra("_B_|_user_id_", userId);
         shadow.putExtra("_B_|_start_id_", startId);
         BundleCompat.putBinder(shadow, "_B_|_token_", token);
+        if (android.os.Build.VERSION.SDK_INT >= 36) {
+            try {
+                Intent.class.getMethod("removeLaunchSecurityProtection").invoke(shadow);
+            } catch (Throwable ignored) {}
+        }
     }
 
     public static ProxyServiceRecord create(Intent intent) {

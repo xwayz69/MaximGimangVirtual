@@ -535,6 +535,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     return method.invoke(who, args);
                 }
             }
+            if (callingPackageIndex >= 0 && callingPackageIndex < args.length && args[callingPackageIndex] instanceof String) {
+                args[callingPackageIndex] = BlackBoxCore.getHostPkg();
+            }
             return method.invoke(who, args);
         } catch (InvocationTargetException e) {
             Throwable cause = e.getCause();

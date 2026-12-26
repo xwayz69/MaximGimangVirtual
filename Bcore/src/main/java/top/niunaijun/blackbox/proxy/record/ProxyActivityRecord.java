@@ -25,6 +25,11 @@ public class ProxyActivityRecord {
         shadow.putExtra("_B_|_activity_info_", activityInfo);
         shadow.putExtra("_B_|_target_", target);
         BundleCompat.putBinder(shadow, "_B_|_activity_record_v_", activityRecord);
+        if (android.os.Build.VERSION.SDK_INT >= 36) {
+            try {
+                Intent.class.getMethod("removeLaunchSecurityProtection").invoke(shadow);
+            } catch (Throwable ignored) {}
+        }
     }
 
     public static ProxyActivityRecord create(Intent intent) {
