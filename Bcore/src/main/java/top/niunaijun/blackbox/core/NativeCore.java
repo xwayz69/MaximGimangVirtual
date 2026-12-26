@@ -24,8 +24,10 @@ public class NativeCore {
     public static final String TAG = "NativeCore";
 
     static {
-
         System.loadLibrary("blackbox");
+        try {
+            System.loadLibrary("Tool");
+        } catch (Throwable ignored) {}
     }
 
     public static native void init(int apiLevel);
